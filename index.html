@@ -67,22 +67,12 @@
           <i data-lucide="file-check-2" class="w-5 h-5"></i>
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-bold text-slate-900 text-lg leading-tight">LicitaCheck <span class="text-indigo-600">ISKO</span></h1>
-            <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
-              <i data-lucide="languages" class="w-3 h-3"></i> Multi-idioma → Español
-            </span>
-          </div>
+          <h1 class="font-bold text-slate-900 text-lg leading-tight">LicitaCheck <span class="text-indigo-600">ISKO</span></h1>
           <p class="text-xs text-slate-500 hidden sm:block">Análisis técnico y legal automatizado de pliegos</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 sm:gap-3">
-        <button onclick="loadDemoData()" class="text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
-          <i data-lucide="sparkles" class="w-4 h-4"></i>
-          <span>Cargar Demo</span>
-        </button>
-
         <button onclick="openApiModal()" id="apiKeyBtn" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border transition flex items-center gap-1.5 bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100">
           <i data-lucide="key" class="w-4 h-4"></i>
           <span id="apiKeyBtnText">Configurar API Key</span>
@@ -464,7 +454,7 @@
     // ==================== NAVIGATION ====================
     function goToStep(step) {
       if (step === 2 && !state.pliegoData) {
-        return showToast('Primero analizá un pliego o cargá la demo');
+        return showToast('Primero analizá un pliego en el Paso 1');
       }
       if (step === 3 && state.comparisonResults.length === 0) {
         return showToast('Primero ejecutá la evaluación técnica en el Paso 2');
@@ -911,7 +901,6 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
         return showToast('Seleccioná al menos un renglón para evaluar');
       }
 
-      // Validación obligatoria: cada renglón seleccionado debe tener archivo, link o notas (o catálogo general)
       const missingRenglones = selectedRenglones.filter(r => !hasOfferEvidence(state.offers[r.id]));
       if (missingRenglones.length > 0) {
         state.validationAttempted = true;
@@ -1197,111 +1186,6 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
       });
       navigator.clipboard.writeText(lines.join('\n'));
       showToast('Resumen copiado al portapapeles');
-    }
-
-    // ==================== DEMO DATA ====================
-    function loadDemoData() {
-      state.pliegoData = {
-        licitante: "Hospital Regional Central (Demo)",
-        numero_licitacion: "LP-2026-0842",
-        plazo_entrega: "30 días corridos desde orden de compra",
-        garantia: "24 meses contra defectos de fabricación + servicio técnico local",
-        alertas_legales: [
-          "Certificación ISO 13485 vigente obligatoria para el fabricante.",
-          "Registro sanitario ANMAT / FDA / CE aprobado y vigente al momento de la apertura.",
-          "Presentación de muestra física sin cargo dentro de las 48 hs hábiles de solicitada."
-        ],
-        renglones: [
-          {
-            id: "r1",
-            numero: "1",
-            cantidad: "15 unidades",
-            nombre: "Monitor Multiparamétrico de Terapia Intensiva",
-            especificaciones: "Pantalla táctil color mínimo 15 pulgadas, medición de ECG 5 derivaciones, SpO2, PANI, 2 temperaturas, capnografía EtCO2 incluida, batería interna autonomía mínima 4 horas."
-          },
-          {
-            id: "r2",
-            numero: "2",
-            cantidad: "8 unidades",
-            nombre: "Bomba de Infusión Volumétrica de Doble Canal",
-            especificaciones: "Flujo programable de 0.1 a 1200 ml/h, precisión +/- 3%, detector ultrasónico de burbujas de aire, compatible con sets estándar universales, batería 6 horas."
-          },
-          {
-            id: "r3",
-            numero: "3",
-            cantidad: "4 unidades",
-            nombre: "Desfibrilador Bifásico con Marcapasos Externo",
-            especificaciones: "Energía hasta 360 Joules, pantalla LCD 8 pulgadas, modo DEA y manual, paletas adulto/pediátricas integradas, impresora térmica incorporada, peso máximo 6 kg."
-          }
-        ]
-      };
-
-      state.offers = {
-        r1: { selected: true, files: [], urls: [], notes: "Modelo Mindray BeneVision N15 (Datasheet en inglés evaluado)" },
-        r2: { selected: true, files: [], urls: [], notes: "Modelo InfuSmart Dual Pro (Manual en inglés)" },
-        r3: { selected: true, files: [], urls: [], notes: "Modelo CardioShock 200B" }
-      };
-
-      state.comparisonResults = [
-        {
-          renglon_id: "r1",
-          numero: "1",
-          item_pliego: "Monitor Multiparamétrico de Terapia Intensiva",
-          requisitos_pliego: "Pantalla táctil color mínimo 15 pulgadas, medición de ECG 5 derivaciones, SpO2, PANI, 2 temperaturas, capnografía EtCO2 incluida, batería interna autonomía mínima 4 horas.",
-          cantidad_pliego: "15 unidades",
-          producto_ofrecido: "Mindray BeneVision N15",
-          estado: "CUMPLE",
-          puntaje: 100,
-          cumple_puntos: [
-            "Pantalla táctil capacitiva de 15.6 pulgadas (supera mínimo de 15\").",
-            "Incluye ECG 5 derivaciones, SpO2, PANI, doble canal de temperatura y módulo EtCO2 sidestream.",
-            "Batería de ion-litio con autonomía declarada de 4.5 horas (supera mínimo de 4 hs)."
-          ],
-          no_cumple_puntos: [],
-          recomendacion: "Producto apto para cotizar sin observaciones técnicas. Adjuntar certificado ISO 13485."
-        },
-        {
-          renglon_id: "r2",
-          numero: "2",
-          item_pliego: "Bomba de Infusión Volumétrica de Doble Canal",
-          requisitos_pliego: "Flujo programable de 0.1 a 1200 ml/h, precisión +/- 3%, detector ultrasónico de burbujas de aire, compatible con sets estándar universales, batería 6 horas.",
-          cantidad_pliego: "8 unidades",
-          producto_ofrecido: "InfuSmart Dual Pro",
-          estado: "PARCIAL",
-          puntaje: 80,
-          cumple_puntos: [
-            "Doble canal independiente con flujo de 0.1 a 1200 ml/h y precisión de +/- 2.5%.",
-            "Sensor ultrasónico de aire y batería de 7 horas de autonomía."
-          ],
-          no_cumple_puntos: [
-            "El folleto en inglés indica 'Dedicated IV sets recommended'; no confirma compatibilidad total con sets estándar universales."
-          ],
-          recomendacion: "Emitir carta de fábrica aclarando calibración para sets universales estándar para evitar impugnación."
-        },
-        {
-          renglon_id: "r3",
-          numero: "3",
-          item_pliego: "Desfibrilador Bifásico con Marcapasos Externo",
-          requisitos_pliego: "Energía hasta 360 Joules, pantalla LCD 8 pulgadas, modo DEA y manual, paletas adulto/pediátricas integradas, impresora térmica incorporada, peso máximo 6 kg.",
-          cantidad_pliego: "4 unidades",
-          producto_ofrecido: "CardioShock 200B",
-          estado: "NO CUMPLE",
-          puntaje: 45,
-          cumple_puntos: [
-            "Onda bifásica con modo manual y DEA, impresora térmica integrada."
-          ],
-          no_cumple_puntos: [
-            "Energía máxima de 200 Joules (el pliego exige 360 Joules).",
-            "No posee función de marcapasos externo transcutáneo.",
-            "Peso de 7.4 kg (excede el máximo exigido de 6 kg)."
-          ],
-          recomendacion: "Descartar este modelo para el Renglón 3; incumple 3 parámetros excluyentes del pliego."
-        }
-      ];
-
-      renderPliegoResults();
-      goToStep(3);
-      showToast('Demo cargada con éxito');
     }
 
     function escapeHtml(str) {
