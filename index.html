@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LicitaCheck AI — Analizador de Pliegos y Cumplimiento Técnico</title>
+    <!-- Tailwind CSS vía CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome para iconografía corporativa -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#172033',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .step-connector {
+            transition: background-color 0.3s ease;
+        }
+        /* Animaciones suaves para transiciones de vistas */
+        .fade-in {
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Scrollbar sutil */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Contenedor de Notificaciones Toast -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-md w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header Corporativo Superior -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <!-- Marca y Logo -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-inner shadow-indigo-400/30">
+                    <i class="fa-solid fa-file-shield text-white text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-lg tracking-tight text-white">LicitaCheck <span class="text-indigo-400">AI</span></h1>
+                        <span class="text-[10px] font-semibold uppercase tracking-wider bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700">B2B Pro</span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block">Analizador de Pliegos Técnicos y Matriz de Cumplimiento</p>
+                </div>
+            </div>
+
+            <!-- Acciones de Header: Demo y API Key -->
+            <div class="flex items-center gap-2.5 sm:gap-3">
+                <button onclick="loadDemoScenario()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700 transition cursor-pointer">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Cargar Demo de Prueba</span>
+                </button>
+
+                <button onclick="openApiKeyModal()" id="api-key-btn" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition cursor-pointer">
+                    <span id="api-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                    <span id="api-status-text">Configurar API Key</span>
+                    <i class="fa-solid fa-key text-slate-400 text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Barra de Navegación Stepper (3 Pasos) -->
+    <div class="bg-white border-b border-slate-200 shadow-xs">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <nav aria-label="Progreso" class="flex items-center justify-between">
+                <!-- Paso 1 -->
+                <button onclick="goToStep(1)" id="step-tab-1" class="flex items-center gap-2.5 group focus:outline-none cursor-pointer">
+                    <span id="step-badge-1" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-indigo-600 text-white ring-4 ring-indigo-50 transition">1</span>
+                    <div class="text-left">
+                        <p id="step-title-1" class="text-xs sm:text-sm font-semibold text-indigo-600">Carga de Pliego Técnico</p>
+                        <p class="text-[11px] text-slate-500 hidden md:block">Extracción de renglones y alertas</p>
+                    </div>
+                </button>
+
+                <div id="connector-1-2" class="flex-1 h-0.5 mx-2 sm:mx-4 bg-slate-200 step-connector"></div>
+
+                <!-- Paso 2 -->
+                <button onclick="goToStep(2)" id="step-tab-2" class="flex items-center gap-2.5 group focus:outline-none cursor-pointer">
+                    <span id="step-badge-2" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-slate-200 text-slate-600 transition">2</span>
+                    <div class="text-left">
+                        <p id="step-title-2" class="text-xs sm:text-sm font-semibold text-slate-500">Oferta y Brochures</p>
+                        <p class="text-[11px] text-slate-400 hidden md:block">Folletos, manuales y fichas técnicas</p>
+                    </div>
+                </button>
+
+                <div id="connector-2-3" class="flex-1 h-0.5 mx-2 sm:mx-4 bg-slate-200 step-connector"></div>
+
+                <!-- Paso 3 -->
+                <button onclick="goToStep(3)" id="step-tab-3" class="flex items-center gap-2.5 group focus:outline-none cursor-pointer">
+                    <span id="step-badge-3" class="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-slate-200 text-slate-600 transition">3</span>
+                    <div class="text-left">
+                        <p id="step-title-3" class="text-xs sm:text-sm font-semibold text-slate-500">Matriz de Cumplimiento</p>
+                        <p class="text-[11px] text-slate-400 hidden md:block">Comparativa técnica y exportación</p>
+                    </div>
+                </button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- =====================================================================
+             PASO 1: CARGA Y ANÁLISIS DE PLIEGO TÉCNICO
+        ====================================================================== -->
+        <section id="view-step-1" class="fade-in space-y-6">
+            <!-- Zona de Carga Drag & Drop -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">1. Subí el Pliego de Especificaciones Técnicas</h2>
+                        <p class="text-sm text-slate-500 mt-0.5">Admite archivos PDF (incluso escaneados), imágenes (JPG, PNG, WEBP) o texto plano (.TXT). Podés subir varios tomos a la vez.</p>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-100 self-start">
+                        <i class="fa-solid fa-microchip"></i> Gemini 2.5 Flash Multimodal
+                    </span>
+                </div>
+
+                <!-- Dropzone -->
+                <div id="pliego-dropzone" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50/70 hover:bg-indigo-50/30 rounded-2xl p-8 text-center transition cursor-pointer" onclick="document.getElementById('pliego-file-input').click()">
+                    <input type="file" id="pliego-file-input" class="hidden" multiple accept=".pdf,.txt,.png,.jpg,.jpeg,.webp" onchange="handlePliegoFiles(this.files)">
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+                        <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-800">Arrastrá los archivos del pliego acá o hacé clic para seleccionar</p>
+                    <p class="text-xs text-slate-500 mt-1">PDF, PNG, JPG, WEBP o TXT (Máx. recomendado 20 MB por archivo)</p>
+                </div>
+
+                <!-- Lista de archivos cargados del pliego -->
+                <div id="pliego-files-list" class="mt-4 space-y-2 hidden"></div>
+
+                <!-- Botón de acción -->
+                <div class="mt-6 flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                    <p class="text-xs text-slate-500">
+                        <i class="fa-solid fa-shield-halved text-slate-400 mr-1"></i>
+                        Tus documentos se procesan directamente entre tu navegador y Google Gemini API.
+                    </p>
+                    <button id="btn-analyze-pliego" onclick="analyzePliego()" class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm shadow-indigo-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-magnifying-glass-chart"></i>
+                        <span>Analizar Pliego con IA</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loader de Paso 1 -->
+            <div id="loader-step-1" class="hidden bg-white rounded-2xl border border-indigo-100 p-8 text-center shadow-xs">
+                <div class="inline-block w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
+                <h3 class="text-base font-semibold text-slate-900">Leyendo pliego técnico y detectando requisitos...</h3>
+                <p class="text-sm text-slate-500 mt-1">Extrayendo organismo licitante, plazos, condiciones legales excluyentes y detalle por renglón.</p>
+            </div>
+
+            <!-- Resultados del Análisis del Pliego -->
+            <div id="pliego-results-container" class="hidden space-y-6 fade-in">
+                <!-- Datos Generales + Alertas Legales/Administrativas -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Tarjeta Datos Generales (7 cols) -->
+                    <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-building-columns text-indigo-600"></i>
+                                Datos Generales de la Licitación
+                            </h3>
+                            <span class="text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">Pliego Procesado</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider block">Organismo / Licitante</span>
+                                <p id="meta-licitante" class="font-semibold text-slate-800 mt-1">—</p>
+                            </div>
+                            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider block">N° Licitación / Expediente</span>
+                                <p id="meta-numero" class="font-semibold text-slate-800 mt-1">—</p>
+                            </div>
+                            <div class="sm:col-span-2 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider block">Objeto de la Contratación</span>
+                                <p id="meta-objeto" class="font-medium text-slate-800 mt-1">—</p>
+                            </div>
+                            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider block">Plazo de Entrega</span>
+                                <p id="meta-plazo" class="font-semibold text-slate-800 mt-1">—</p>
+                            </div>
+                            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                                <span class="text-xs font-medium text-slate-400 uppercase tracking-wider block">Lugar y Garantía</span>
+                                <p id="meta-garantia" class="font-medium text-slate-800 mt-1">—</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Caja Destacada: Alertas Legales y Administrativas (5 cols) -->
+                    <div class="lg:col-span-5 bg-amber-50/70 rounded-2xl border border-amber-200 shadow-xs p-6 flex flex-col">
+                        <div class="flex items-center gap-2.5 mb-3">
+                            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold text-amber-950">Alertas Legales y Administrativas</h3>
+                                <p class="text-xs text-amber-800">Requisitos excluyentes, certificaciones o muestras</p>
+                            </div>
+                        </div>
+                        <ul id="meta-alertas-list" class="space-y-2.5 text-sm text-amber-950 flex-1 overflow-y-auto max-h-64 pr-1">
+                            <!-- Items dinámicos -->
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Lista de Renglones / Ítems Detectados -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <i class="fa-solid fa-list-check text-indigo-600"></i>
+                                Renglones / Ítems Solicitados (<span id="renglones-count">0</span>)
+                            </h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Revisá, editá o agregá renglones antes de cargar los folletos de tus productos.</p>
+                        </div>
+                        <button onclick="addManualRenglon()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                            <i class="fa-solid fa-plus"></i> Agregar Renglón Manual
+                        </button>
+                    </div>
+
+                    <div id="renglones-list" class="space-y-4">
+                        <!-- Tarjetas editables de renglones -->
+                    </div>
+
+                    <!-- Botón para continuar al Paso 2 -->
+                    <div class="mt-6 pt-5 border-t border-slate-100 flex justify-end">
+                        <button onclick="goToStep(2)" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+                            <span>Continuar a Carga de Brochures</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             PASO 2: CARGA DE BROCHURES Y FICHAS TÉCNICAS POR RENGLÓN
+        ====================================================================== -->
+        <section id="view-step-2" class="hidden fade-in space-y-6">
+            <!-- Encabezado y Catálogo General Opcional -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">2. Asigná tus Productos y Brochures por Renglón</h2>
+                        <p class="text-sm text-slate-500 mt-0.5">Activá los renglones que vas a cotizar y subí el manual, hoja de datos (PDF/Imagen/TXT) o pegá la URL/especificaciones del producto.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="document.getElementById('general-catalog-input').click()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition cursor-pointer">
+                            <i class="fa-solid fa-book-open"></i>
+                            <span>Subir Catálogo General (Aplica a todos)</span>
+                        </button>
+                        <input type="file" id="general-catalog-input" class="hidden" multiple accept=".pdf,.txt,.png,.jpg,.jpeg,.webp" onchange="handleGeneralCatalog(this.files)">
+                    </div>
+                </div>
+
+                <!-- Archivos de catálogo general si existen -->
+                <div id="general-catalog-list" class="mt-4 hidden"></div>
+            </div>
+
+            <!-- Lista de Renglones para Cotizar -->
+            <div id="step2-renglones-container" class="space-y-4">
+                <!-- Renderizado dinámico por renglón -->
+            </div>
+
+            <!-- Loader de Paso 2 -->
+            <div id="loader-step-2" class="hidden bg-white rounded-2xl border border-indigo-100 p-8 text-center shadow-xs">
+                <div class="inline-block w-10 h-10 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mb-3"></div>
+                <h3 class="text-base font-semibold text-slate-900">Cruzando especificaciones técnicas del pliego vs. tus brochures...</h3>
+                <p class="text-sm text-slate-500 mt-1">Verificando parámetro por parámetro para detectar cumplimientos, diferencias y vacíos de información.</p>
+            </div>
+
+            <!-- Barra Inferior de Navegación Paso 2 -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 flex flex-wrap items-center justify-between gap-4">
+                <button onclick="goToStep(1)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+                    <i class="fa-solid fa-arrow-left"></i> Volver al Pliego
+                </button>
+
+                <button id="btn-evaluate-compliance" onclick="evaluateCompliance()" class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm shadow-emerald-600/20 transition cursor-pointer">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span>Evaluar Cumplimiento Técnico</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             PASO 3: MATRIZ DE CUMPLIMIENTO Y EXPORTACIÓN
+        ====================================================================== -->
+        <section id="view-step-3" class="hidden fade-in space-y-6">
+            <!-- KPIs Resumen Superior -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Evaluados</span>
+                        <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i class="fa-solid fa-layer-group"></i></span>
+                    </div>
+                    <p id="kpi-total" class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2">0</p>
+                    <p class="text-xs text-slate-500 mt-1">Renglones cotizados</p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Cumplen 100%</span>
+                        <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i class="fa-solid fa-circle-check"></i></span>
+                    </div>
+                    <p id="kpi-cumple" class="text-2xl sm:text-3xl font-bold text-emerald-600 mt-2">0</p>
+                    <p class="text-xs text-slate-500 mt-1">Aptos para ofertar sin riesgo</p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-amber-200 p-5 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-amber-600">Parcial / Revisar</span>
+                        <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i class="fa-solid fa-circle-exclamation"></i></span>
+                    </div>
+                    <p id="kpi-parcial" class="text-2xl sm:text-3xl font-bold text-amber-600 mt-2">0</p>
+                    <p class="text-xs text-slate-500 mt-1">Requieren aclaración o nota</p>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-rose-600">No Cumplen</span>
+                        <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-circle-xmark"></i></span>
+                    </div>
+                    <p id="kpi-nocumple" class="text-2xl sm:text-3xl font-bold text-rose-600 mt-2">0</p>
+                    <p class="text-xs text-slate-500 mt-1">Desvíos técnicos excluyentes</p>
+                </div>
+            </div>
+
+            <!-- Barra de Herramientas y Exportación -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold text-slate-500 mr-1">Filtrar:</span>
+                    <button onclick="filterResults('ALL')" id="filter-btn-ALL" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer">Todos</button>
+                    <button onclick="filterResults('CUMPLE')" id="filter-btn-CUMPLE" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer">Cumplen</button>
+                    <button onclick="filterResults('CUMPLE PARCIALMENTE')" id="filter-btn-CUMPLE PARCIALMENTE" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer">Parciales</button>
+                    <button onclick="filterResults('NO CUMPLE')" id="filter-btn-NO CUMPLE" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 cursor-pointer">No Cumplen</button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="copySummaryToClipboard()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Copiar Resumen</span>
+                    </button>
+                    <button onclick="exportToCSV()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>Exportar a Excel (CSV)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recordatorio de Alertas Legales del Pliego en Paso 3 -->
+            <div id="step3-legal-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+                <i class="fa-solid fa-gavel text-amber-600 mt-1"></i>
+                <div class="text-xs sm:text-sm text-amber-950">
+                    <span class="font-bold">Recordatorio de Requisitos Administrativos/Legales del Pliego:</span>
+                    <span id="step3-legal-summary" class="ml-1"></span>
+                </div>
+            </div>
+
+            <!-- Tarjetas Detalladas de Resultados por Renglón -->
+            <div id="compliance-results-list" class="space-y-5">
+                <!-- Renderizado dinámico de matriz -->
+            </div>
+
+            <!-- Botón Volver -->
+            <div class="pt-2 flex justify-start">
+                <button onclick="goToStep(2)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition cursor-pointer">
+                    <i class="fa-solid fa-arrow-left"></i> Modificar Brochures o Renglones
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Discreto -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <p>LicitaCheck AI — Herramienta de análisis técnico pre-oferta para licitaciones públicas y privadas.</p>
+            <p>Impulsado por Google Gemini 2.5 Flash • Procesamiento local seguro</p>
+        </div>
+    </footer>
+
+    <!-- =====================================================================
+         MODAL DE CONFIGURACIÓN DE API KEY
+    ====================================================================== -->
+    <div id="api-key-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                        <i class="fa-solid fa-key"></i>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">Configurar API Key de Gemini</h3>
+                </div>
+                <button onclick="closeApiKeyModal()" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                Para analizar documentos PDF e imágenes reales con IA, ingresá tu clave gratuita de <strong>Google AI Studio</strong>. Se guarda únicamente en el almacenamiento local (<code class="text-xs bg-slate-100 px-1 py-0.5 rounded">localStorage</code>) de tu navegador.
+            </p>
+
+            <div class="mb-4">
+                <label for="api-key-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Tu Gemini API Key</label>
+                <div class="relative">
+                    <input type="password" id="api-key-input" placeholder="AIzaSy..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none pr-10">
+                    <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer">
+                        <i id="eye-icon" class="fa-regular fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 mb-5 flex items-center justify-between">
+                <span class="text-xs text-slate-600">¿No tenés una clave todavía?</span>
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1">
+                    Obtener en AI Studio <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5">
+                <button onclick="clearApiKey()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer">Borrar clave</button>
+                <button onclick="saveApiKey()" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">Guardar Configuración</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         LÓGICA DE APLICACIÓN (JAVASCRIPT VANILLA)
+    ====================================================================== -->
+    <script>
+        // Estado Global de la Aplicación
+        const appState = {
+            currentStep: 1,
+            apiKey: localStorage.getItem('licitacheck_gemini_api_key') || '',
+            pliegoFiles: [], // { name, type, base64, size }
+            generalCatalogFiles: [], // { name, type, base64, size }
+            pliegoData: null, // Datos extraídos del pliego
+            // Estructura de pliegoData:
+            // {
+            //   licitante, numeroLicitacion, objeto, plazoEntrega, lugarYGarantia,
+            //   alertasLegales: [],
+            //   renglones: [
+            //     {
+            //       id, numero, cantidad, unidad, descripcion, especificaciones,
+            //       cotizar: true,
+            //       brochureFiles: [], // { name, type, base64 }
+            //       brochureUrl: '',
+            //       brochureText: ''
+            //     }
+            //   ]
+            // }
+            complianceResults: [], // Resultados de evaluación por renglón
+            activeFilter: 'ALL'
+        };
+
+        // Inicialización al cargar la página
+        document.addEventListener('DOMContentLoaded', () => {
+            updateApiKeyUI();
+            setupDragAndDrop();
+        });
+
+        // =====================================================================
+        // GESTIÓN DE API KEY Y NOTIFICACIONES TOAST
+        // =====================================================================
+        function updateApiKeyUI() {
+            const dot = document.getElementById('api-status-dot');
+            const text = document.getElementById('api-status-text');
+            if (appState.apiKey && appState.apiKey.trim().length > 10) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-xs shadow-emerald-400';
+                text.textContent = 'API Conectada';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+                text.textContent = 'Configurar API Key';
+            }
+        }
+
+        function openApiKeyModal() {
+            document.getElementById('api-key-input').value = appState.apiKey;
+            document.getElementById('api-key-modal').classList.remove('hidden');
+        }
+
+        function closeApiKeyModal() {
+            document.getElementById('api-key-modal').classList.add('hidden');
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('api-key-input');
+            const icon = document.getElementById('eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-regular fa-eye-slash';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-regular fa-eye';
+            }
+        }
+
+        function saveApiKey() {
+            const val = document.getElementById('api-key-input').value.trim();
+            appState.apiKey = val;
+            localStorage.setItem('licitacheck_gemini_api_key', val);
+            updateApiKeyUI();
+            closeApiKeyModal();
+            showToast(val ? 'API Key guardada correctamente en tu navegador.' : 'API Key eliminada.', val ? 'success' : 'info');
+        }
+
+        function clearApiKey() {
+            document.getElementById('api-key-input').value = '';
+            saveApiKey();
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-slate-900 text-white border-l-4 border-emerald-500',
+                error: 'bg-slate-900 text-white border-l-4 border-rose-500',
+                warning: 'bg-slate-900 text-white border-l-4 border-amber-500',
+                info: 'bg-slate-900 text-white border-l-4 border-indigo-500'
+            };
+
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-xmark text-rose-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                info: 'fa-circle-info text-indigo-400'
+            };
+
+            toast.className = `${styles[type] || styles.info} pointer-events-auto rounded-xl shadow-lg p-4 flex items-start gap-3 text-sm fade-in`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} mt-0.5"></i>
+                <div class="flex-1 leading-snug">${escapeHTML(message)}</div>
+                <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white ml-2 cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                if (toast.parentElement) toast.remove();
+            }, 5000);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // =====================================================================
+        // NAVEGACIÓN ENTRE PASOS (STEPPER)
+        // =====================================================================
+        function goToStep(stepNumber) {
+            if (stepNumber === 2 && !appState.pliegoData) {
+                showToast('Primero analizá un pliego o cargá la Demo de Prueba.', 'warning');
+                return;
+            }
+            if (stepNumber === 3 && (!appState.complianceResults || appState.complianceResults.length === 0)) {
+                showToast('Primero ejecutá la evaluación técnica en el Paso 2.', 'warning');
+                return;
+            }
+
+            appState.currentStep = stepNumber;
+
+            // Ocultar todas las vistas
+            [1, 2, 3].forEach(n => {
+                document.getElementById(`view-step-${n}`).classList.add('hidden');
+                const badge = document.getElementById(`step-badge-${n}`);
+                const title = document.getElementById(`step-title-${n}`);
+
+                if (n < stepNumber) {
+                    badge.className = 'w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-emerald-600 text-white transition';
+                    badge.innerHTML = '<i class="fa-solid fa-check text-xs"></i>';
+                    title.className = 'text-xs sm:text-sm font-semibold text-slate-800';
+                } else if (n === stepNumber) {
+                    badge.className = 'w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-indigo-600 text-white ring-4 ring-indigo-50 transition';
+                    badge.textContent = n;
+                    title.className = 'text-xs sm:text-sm font-semibold text-indigo-600';
+                } else {
+                    badge.className = 'w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-slate-200 text-slate-600 transition';
+                    badge.textContent = n;
+                    title.className = 'text-xs sm:text-sm font-semibold text-slate-500';
+                }
+            });
+
+            document.getElementById('connector-1-2').className = `flex-1 h-0.5 mx-2 sm:mx-4 step-connector ${stepNumber >= 2 ? 'bg-emerald-500' : 'bg-slate-200'}`;
+            document.getElementById('connector-2-3').className = `flex-1 h-0.5 mx-2 sm:mx-4 step-connector ${stepNumber >= 3 ? 'bg-emerald-500' : 'bg-slate-200'}`;
+
+            document.getElementById(`view-step-${stepNumber}`).classList.remove('hidden');
+
+            if (stepNumber === 2) renderStep2Renglones();
+            if (stepNumber === 3) renderStep3Results();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // =====================================================================
+        // MANEJO DE ARCHIVOS (LECTURA BASE64 Y DRAG & DROP)
+        // =====================================================================
+        function setupDragAndDrop() {
+            const dropzone = document.getElementById('pliego-dropzone');
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.add('border-indigo-500', 'bg-indigo-50/50');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+                }, false);
+            });
+
+            dropzone.addEventListener('drop', e => {
+                const files = e.dataTransfer.files;
+                handlePliegoFiles(files);
+            }, false);
+        }
+
+        function fileToBase64Object(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const dataUrl = reader.result;
+                    const base64 = dataUrl.split(',')[1];
+                    let mimeType = file.type;
+                    if (!mimeType) {
+                        if (file.name.endsWith('.pdf')) mimeType = 'application/pdf';
+                        else if (file.name.endsWith('.txt')) mimeType = 'text/plain';
+                        else mimeType = 'application/octet-stream';
+                    }
+                    resolve({
+                        name: file.name,
+                        type: mimeType,
+                        size: file.size,
+                        base64: base64
+                    });
+                };
+                reader.onerror = error => reject(error);
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handlePliegoFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+            try {
+                for (const file of fileList) {
+                    const fileObj = await fileToBase64Object(file);
+                    appState.pliegoFiles.push(fileObj);
+                }
+                renderPliegoFilesList();
+                showToast(`${fileList.length} archivo(s) agregado(s) al pliego.`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Error al leer uno de los archivos.', 'error');
+            }
+        }
+
+        function removePliegoFile(index) {
+            appState.pliegoFiles.splice(index, 1);
+            renderPliegoFilesList();
+        }
+
+        function renderPliegoFilesList() {
+            const container = document.getElementById('pliego-files-list');
+            if (appState.pliegoFiles.length === 0) {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+            container.classList.remove('hidden');
+            container.innerHTML = appState.pliegoFiles.map((f, idx) => `
+                <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <i class="fa-solid ${f.type.includes('pdf') ? 'fa-file-pdf text-rose-500' : f.type.includes('image') ? 'fa-file-image text-indigo-500' : 'fa-file-lines text-slate-500'} text-base"></i>
+                        <span class="font-medium text-slate-800 truncate">${escapeHTML(f.name)}</span>
+                        <span class="text-xs text-slate-400 shrink-0">(${(f.size / 1024).toFixed(0)} KB)</span>
+                    </div>
+                    <button onclick="removePliegoFile(${idx})" class="text-slate-400 hover:text-rose-600 p-1 cursor-pointer" title="Quitar archivo">
+                        <i class="fa-solid fa-trash-can"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // =====================================================================
+        // LLAMADA A GEMINI API (CON REINTENTOS EXPONENCIALES)
+        // =====================================================================
+        async function callGeminiAPI(parts, systemInstructionText) {
+            if (!appState.apiKey) {
+                throw new Error('NO_API_KEY');
+            }
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(appState.apiKey)}`;
+            const payload = {
+                contents: [{ parts: parts }],
+                systemInstruction: {
+                    parts: [{ text: systemInstructionText }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    temperature: 0.1
+                }
+            };
+
+            let delay = 1000;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const errBody = await response.json().catch(() => ({}));
+                        const errMsg = errBody?.error?.message || `Error HTTP ${response.status}`;
+                        if (response.status === 429 || response.status >= 500) {
+                            await new Promise(r => setTimeout(r, delay));
+                            delay *= 2;
+                            continue;
+                        }
+                        throw new Error(errMsg);
+                    }
+
+                    const data = await response.json();
+                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!rawText) {
+                        throw new Error('La respuesta de Gemini no contiene texto válido.');
+                    }
+
+                    // Limpieza preventiva por si viniera envuelto en markdown
+                    const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+                    return JSON.parse(cleanJson);
+
+                } catch (error) {
+                    if (attempt === 2 || error.message !== 'Failed to fetch') {
+                        throw error;
+                    }
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // =====================================================================
+        // PASO 1: ANALIZAR PLIEGO CON GEMINI
+        // =====================================================================
+        async function analyzePliego() {
+            if (appState.pliegoFiles.length === 0) {
+                showToast('Subí al menos un archivo del pliego técnico (PDF, imagen o TXT) o usá "Cargar Demo de Prueba".', 'warning');
+                return;
+            }
+
+            if (!appState.apiKey) {
+                showToast('Necesitás configurar tu API Key de Google AI Studio para analizar archivos reales.', 'warning');
+                openApiKeyModal();
+                return;
+            }
+
+            const btn = document.getElementById('btn-analyze-pliego');
+            const loader = document.getElementById('loader-step-1');
+            btn.disabled = true;
+            loader.classList.remove('hidden');
+
+            try {
+                const parts = [];
+                for (const f of appState.pliegoFiles) {
+                    parts.push({
+                        inlineData: {
+                            mimeType: f.type,
+                            data: f.base64
+                        }
+                    });
+                }
+
+                parts.push({
+                    text: `Analizá exhaustivamente los documentos adjuntos correspondientes a un Pliego de Licitación.
+Extraé los datos administrativos generales, todas las alertas legales/administrativas excluyentes (certificaciones ISO, ANMAT, IRAM, muestras físicas, visitas de obra, garantías, plazos críticos) y el listado completo de todos los renglones o ítems solicitados con sus especificaciones técnicas detalladas.
+
+Devolvé ÚNICAMENTE un objeto JSON válido con esta estructura exacta:
+{
+  "licitante": "Nombre del organismo o empresa que licita",
+  "numeroLicitacion": "Número de licitación / expediente / contratación",
+  "objeto": "Resumen del objeto de la licitación",
+  "plazoEntrega": "Plazo de entrega estipulado",
+  "lugarYGarantia": "Lugar de entrega y garantía técnica exigida",
+  "alertasLegales": [
+    "Alerta administrativa o legal 1 (ej: Exige certificación ISO 9001 vigente)",
+    "Alerta 2 (ej: Presentación obligatoria de muestra física 48 hs antes de apertura)"
+  ],
+  "renglones": [
+    {
+      "numero": "1",
+      "cantidad": "10",
+      "unidad": "Unidades",
+      "descripcion": "Nombre o título corto del producto solicitado",
+      "especificaciones": "Detalle técnico completo exigido para este renglón (dimensiones, potencia, materiales, normas, accesorios incluidos, etc.)"
+    }
+  ]
+}`
+                });
+
+                const systemInstruction = "Sos un especialista senior en licitaciones públicas y privadas de Latinoamérica. Tu trabajo es leer pliegos técnicos y administrativos con precisión quirúrgica para no omitir ningún renglón ni requisito excluyente. Respondé siempre en español y estrictamente en formato JSON.";
+
+                const result = await callGeminiAPI(parts, systemInstruction);
+
+                // Normalizar estructura en appState
+                appState.pliegoData = {
+                    licitante: result.licitante || 'No especificado',
+                    numeroLicitacion: result.numeroLicitacion || 'No especificado',
+                    objeto: result.objeto || 'No especificado',
+                    plazoEntrega: result.plazoEntrega || 'No especificado',
+                    lugarYGarantia: result.lugarYGarantia || 'No especificado',
+                    alertasLegales: Array.isArray(result.alertasLegales) ? result.alertasLegales : [],
+                    renglones: (Array.isArray(result.renglones) ? result.renglones : []).map((r, idx) => ({
+                        id: 'reng-' + Date.now() + '-' + idx,
+                        numero: r.numero || String(idx + 1),
+                        cantidad: r.cantidad || '1',
+                        unidad: r.unidad || 'Unid.',
+                        descripcion: r.descripcion || 'Ítem sin título',
+                        especificaciones: r.especificaciones || '',
+                        cotizar: true,
+                        brochureFiles: [],
+                        brochureUrl: '',
+                        brochureText: ''
+                    }))
+                };
+
+                renderPliegoResults();
+                showToast(`Pliego analizado: se detectaron ${appState.pliegoData.renglones.length} renglones.`, 'success');
+
+            } catch (error) {
+                console.error(error);
+                showToast(`Error al analizar el pliego: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                loader.classList.add('hidden');
+            }
+        }
+
+        function renderPliegoResults() {
+            const data = appState.pliegoData;
+            if (!data) return;
+
+            document.getElementById('pliego-results-container').classList.remove('hidden');
+            document.getElementById('meta-licitante').textContent = data.licitante;
+            document.getElementById('meta-numero').textContent = data.numeroLicitacion;
+            document.getElementById('meta-objeto').textContent = data.objeto;
+            document.getElementById('meta-plazo').textContent = data.plazoEntrega;
+            document.getElementById('meta-garantia').textContent = data.lugarYGarantia;
+
+            // Alertas Legales
+            const alertasList = document.getElementById('meta-alertas-list');
+            if (data.alertasLegales.length === 0) {
+                alertasList.innerHTML = `<li class="text-xs text-amber-800 italic">No se detectaron alertas administrativas críticas explícitas.</li>`;
+            } else {
+                alertasList.innerHTML = data.alertasLegales.map(alerta => `
+                    <li class="flex items-start gap-2 bg-white/80 p-2.5 rounded-xl border border-amber-200/80">
+                        <i class="fa-solid fa-circle-exclamation text-amber-600 mt-0.5 shrink-0"></i>
+                        <span class="text-xs sm:text-sm leading-snug">${escapeHTML(alerta)}</span>
+                    </li>
+                `).join('');
+            }
+
+            renderRenglonesEditor();
+        }
+
+        function renderRenglonesEditor() {
+            const list = document.getElementById('renglones-list');
+            const renglones = appState.pliegoData.renglones;
+            document.getElementById('renglones-count').textContent = renglones.length;
+
+            list.innerHTML = renglones.map((r, index) => `
+                <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/60 hover:bg-white transition">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">Renglón #${escapeHTML(r.numero)}</span>
+                            <input type="text" value="${escapeHTML(r.cantidad)}" onchange="updateRenglonField(${index}, 'cantidad', this.value)" class="w-16 px-2 py-1 text-xs font-semibold bg-white border border-slate-300 rounded-lg text-center" title="Cantidad">
+                            <input type="text" value="${escapeHTML(r.unidad)}" onchange="updateRenglonField(${index}, 'unidad', this.value)" class="w-24 px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg" title="Unidad">
+                        </div>
+                        <button onclick="deleteRenglon(${index})" class="text-xs text-slate-400 hover:text-rose-600 inline-flex items-center gap-1 cursor-pointer">
+                            <i class="fa-solid fa-trash-can"></i> Eliminar
+                        </button>
+                    </div>
+                    <div class="space-y-2.5">
+                        <div>
+                            <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Producto / Ítem Solicitado</label>
+                            <input type="text" value="${escapeHTML(r.descripcion)}" onchange="updateRenglonField(${index}, 'descripcion', this.value)" class="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Especificaciones Técnicas Exigidas</label>
+                            <textarea rows="3" onchange="updateRenglonField(${index}, 'especificaciones', this.value)" class="w-full mt-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm text-slate-700 focus:ring-2 focus:ring-indigo-500 outline-none leading-relaxed">${escapeHTML(r.especificaciones)}</textarea>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateRenglonField(index, field, value) {
+            if (appState.pliegoData && appState.pliegoData.renglones[index]) {
+                appState.pliegoData.renglones[index][field] = value;
+            }
+        }
+
+        function deleteRenglon(index) {
+            appState.pliegoData.renglones.splice(index, 1);
+            renderRenglonesEditor();
+            showToast('Renglón eliminado.', 'info');
+        }
+
+        function addManualRenglon() {
+            const nextNum = appState.pliegoData.renglones.length + 1;
+            appState.pliegoData.renglones.push({
+                id: 'reng-manual-' + Date.now(),
+                numero: String(nextNum),
+                cantidad: '1',
+                unidad: 'Unidades',
+                descripcion: 'Nuevo ítem a cotizar',
+                especificaciones: 'Ingresá aquí las especificaciones técnicas solicitadas...',
+                cotizar: true,
+                brochureFiles: [],
+                brochureUrl: '',
+                brochureText: ''
+            });
+            renderRenglonesEditor();
+        }
+
+        // =====================================================================
+        // PASO 2: CARGA DE BROCHURES Y FICHAS POR RENGLÓN
+        // =====================================================================
+        async function handleGeneralCatalog(fileList) {
+            if (!fileList || fileList.length === 0) return;
+            for (const file of fileList) {
+                const obj = await fileToBase64Object(file);
+                appState.generalCatalogFiles.push(obj);
+            }
+            renderGeneralCatalogList();
+            showToast('Catálogo general cargado. Se incluirá en el análisis de todos los renglones.', 'success');
+        }
+
+        function removeGeneralCatalog(idx) {
+            appState.generalCatalogFiles.splice(idx, 1);
+            renderGeneralCatalogList();
+        }
+
+        function renderGeneralCatalogList() {
+            const container = document.getElementById('general-catalog-list');
+            if (appState.generalCatalogFiles.length === 0) {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+            container.classList.remove('hidden');
+            container.innerHTML = `
+                <div class="bg-indigo-50/60 border border-indigo-200 rounded-xl p-3 flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-semibold text-indigo-900 mr-1"><i class="fa-solid fa-book mr-1"></i>Catálogo General Activo:</span>
+                    ${appState.generalCatalogFiles.map((f, idx) => `
+                        <span class="inline-flex items-center gap-1.5 bg-white border border-indigo-200 text-indigo-800 px-2.5 py-1 rounded-lg text-xs font-medium">
+                            ${escapeHTML(f.name)}
+                            <button onclick="removeGeneralCatalog(${idx})" class="text-indigo-400 hover:text-rose-600 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                        </span>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderStep2Renglones() {
+            const container = document.getElementById('step2-renglones-container');
+            const renglones = appState.pliegoData.renglones;
+
+            container.innerHTML = renglones.map((r, idx) => `
+                <div class="bg-white rounded-2xl border ${r.cotizar ? 'border-slate-200 shadow-xs' : 'border-slate-200/70 opacity-60'} p-5 sm:p-6 transition">
+                    <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
+                        <div class="space-y-1 max-w-3xl">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white text-xs font-bold">Renglón #${escapeHTML(r.numero)}</span>
+                                <span class="text-xs font-semibold text-slate-500">${escapeHTML(r.cantidad)} ${escapeHTML(r.unidad)}</span>
+                            </div>
+                            <h3 class="text-base font-bold text-slate-900">${escapeHTML(r.descripcion)}</h3>
+                            <p class="text-xs text-slate-500 line-clamp-2">${escapeHTML(r.especificaciones)}</p>
+                        </div>
+
+                        <!-- Toggle Cotizar Renglón -->
+                        <label class="inline-flex items-center gap-2.5 cursor-pointer bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200 select-none">
+                            <input type="checkbox" ${r.cotizar ? 'checked' : ''} onchange="toggleCotizarRenglon(${idx}, this.checked)" class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer">
+                            <span class="text-xs font-semibold ${r.cotizar ? 'text-indigo-700' : 'text-slate-500'}">
+                                ${r.cotizar ? 'Cotizar este renglón' : 'No cotizar (Omitir)'}
+                            </span>
+                        </label>
+                    </div>
+
+                    <!-- Panel de carga de folletos para este renglón -->
+                    <div class="${r.cotizar ? 'mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4' : 'hidden'}">
+                        <!-- Subida de Archivos (6 cols) -->
+                        <div class="lg:col-span-6 space-y-2.5">
+                            <label class="block text-xs font-semibold text-slate-700">
+                                <i class="fa-solid fa-file-pdf text-rose-500 mr-1"></i> Brochure / Manual Técnico (PDF, Imagen o TXT)
+                            </label>
+                            <div onclick="document.getElementById('brochure-input-${idx}').click()" class="border border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 rounded-xl p-4 text-center cursor-pointer transition">
+                                <input type="file" id="brochure-input-${idx}" class="hidden" multiple accept=".pdf,.txt,.png,.jpg,.jpeg,.webp" onchange="handleRenglonBrochureFiles(${idx}, this.files)">
+                                <p class="text-xs font-semibold text-indigo-600"><i class="fa-solid fa-upload mr-1"></i> Adjuntar uno o más archivos del producto a ofertar</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Podés subir datasheet, certificado y manual juntos</p>
+                            </div>
+
+                            <!-- Lista de archivos adjuntos al renglón -->
+                            <div class="space-y-1.5">
+                                ${r.brochureFiles.map((bf, fIdx) => `
+                                    <div class="flex items-center justify-between bg-emerald-50/70 border border-emerald-200 rounded-lg px-3 py-1.5 text-xs">
+                                        <span class="font-medium text-emerald-900 truncate"><i class="fa-solid fa-paperclip mr-1.5 text-emerald-600"></i>${escapeHTML(bf.name)}</span>
+                                        <button onclick="removeRenglonBrochureFile(${idx}, ${fIdx})" class="text-emerald-600 hover:text-rose-600 ml-2 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        <!-- URL o Texto de Ficha Técnica (6 cols) -->
+                        <div class="lg:col-span-6 space-y-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    <i class="fa-solid fa-link text-indigo-500 mr-1"></i> Link / URL del Producto (Opcional)
+                                </label>
+                                <div class="flex gap-2">
+                                    <input type="url" value="${escapeHTML(r.brochureUrl)}" onchange="updateRenglonBrochureField(${idx}, 'brochureUrl', this.value)" placeholder="https://fabricante.com/producto-xyz" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    <button type="button" onclick="fetchUrlContent(${idx})" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold shrink-0 cursor-pointer" title="Extraer texto de la web">
+                                        <i class="fa-solid fa-download mr-1"></i> Leer Web
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                                    <i class="fa-solid fa-align-left text-slate-400 mr-1"></i> Notas o Especificaciones Pegadas (Opcional)
+                                </label>
+                                <textarea rows="2" onchange="updateRenglonBrochureField(${idx}, 'brochureText', this.value)" placeholder="Pegá acá características técnicas copiadas de una web o aclaraciones de tu oferta..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">${escapeHTML(r.brochureText)}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleCotizarRenglon(idx, checked) {
+            appState.pliegoData.renglones[idx].cotizar = checked;
+            renderStep2Renglones();
+        }
+
+        async function handleRenglonBrochureFiles(idx, fileList) {
+            if (!fileList || fileList.length === 0) return;
+            for (const file of fileList) {
+                const obj = await fileToBase64Object(file);
+                appState.pliegoData.renglones[idx].brochureFiles.push(obj);
+            }
+            renderStep2Renglones();
+            showToast(`Archivo(s) adjuntado(s) al Renglón #${appState.pliegoData.renglones[idx].numero}.`, 'success');
+        }
+
+        function removeRenglonBrochureFile(rIdx, fIdx) {
+            appState.pliegoData.renglones[rIdx].brochureFiles.splice(fIdx, 1);
+            renderStep2Renglones();
+        }
+
+        function updateRenglonBrochureField(idx, field, value) {
+            appState.pliegoData.renglones[idx][field] = value;
+        }
+
+        // Lector de URL vía Jina Reader para sortear bloqueos CORS en GitHub Pages
+        async function fetchUrlContent(idx) {
+            const url = appState.pliegoData.renglones[idx].brochureUrl.trim();
+            if (!url) {
+                showToast('Ingresá una URL válida primero.', 'warning');
+                return;
+            }
+            showToast('Extrayendo contenido técnico de la página web...', 'info');
+            try {
+                const readerUrl = `https://r.jina.ai/${url}`;
+                const res = await fetch(readerUrl);
+                if (!res.ok) throw new Error('No se pudo acceder a la web');
+                const text = await res.text();
+                const truncated = text.slice(0, 8000); // Limitar tamaño razonable
+                appState.pliegoData.renglones[idx].brochureText = truncated;
+                renderStep2Renglones();
+                showToast('Contenido web extraído correctamente en el campo de texto.', 'success');
+            } catch (e) {
+                showToast('No se pudo leer automáticamente esa URL (bloqueo del sitio). Copiá y pegá el texto manualmente en el cuadro inferior.', 'warning');
+            }
+        }
+
+        // =====================================================================
+        // EVALUACIÓN DE CUMPLIMIENTO (PASO 2 -> PASO 3)
+        // =====================================================================
+        async function evaluateCompliance() {
+            const renglonesACotizar = appState.pliegoData.renglones.filter(r => r.cotizar);
+
+            if (renglonesACotizar.length === 0) {
+                showToast('Seleccioná al menos un renglón para cotizar.', 'warning');
+                return;
+            }
+
+            // Verificar si hay datos reales o si venimos de la demo sin API key
+            const hasAnyProductData = renglonesACotizar.some(r =>
+                r.brochureFiles.length > 0 || r.brochureText.trim().length > 0 || r.brochureUrl.trim().length > 0
+            ) || appState.generalCatalogFiles.length > 0;
+
+            if (!hasAnyProductData) {
+                showToast('Adjuntá al menos un brochure, archivo o texto técnico en los renglones que vas a cotizar.', 'warning');
+                return;
+            }
+
+            if (!appState.apiKey) {
+                showToast('Configurá tu API Key de Gemini para ejecutar la evaluación con IA.', 'warning');
+                openApiKeyModal();
+                return;
+            }
+
+            const btn = document.getElementById('btn-evaluate-compliance');
+            const loader = document.getElementById('loader-step-2');
+            btn.disabled = true;
+            loader.classList.remove('hidden');
+
+            try {
+                const parts = [];
+
+                // Adjuntar catálogo general si existe
+                if (appState.generalCatalogFiles.length > 0) {
+                    parts.push({ text: "=== CATÁLOGO GENERAL DE PRODUCTOS OFERTADOS (Aplica a múltiples renglones) ===" });
+                    for (const gf of appState.generalCatalogFiles) {
+                        parts.push({
+                            inlineData: { mimeType: gf.type, data: gf.base64 }
+                        });
+                    }
+                }
+
+                // Construir bloques por cada renglón cotizado
+                for (const r of renglonesACotizar) {
+                    parts.push({
+                        text: `\n========================================
+RENGLÓN #${r.numero}
+Cantidad Solicitada: ${r.cantidad} ${r.unidad}
+Descripción Solicitada en Pliego: ${r.descripcion}
+Especificaciones Técnicas Exigidas en Pliego:
+${r.especificaciones}
+--- DOCUMENTACIÓN DEL PRODUCTO OFERTADO PARA RENGLÓN #${r.numero} ---
+${r.brochureUrl ? `URL de referencia: ${r.brochureUrl}` : ''}
+${r.brochureText ? `Ficha / Texto técnico aportado:\n${r.brochureText}` : ''}
+`
+                    });
+
+                    for (const bf of r.brochureFiles) {
+                        parts.push({
+                            inlineData: { mimeType: bf.type, data: bf.base64 }
+                        });
+                    }
+                }
+
+                parts.push({
+                    text: `\nCompará rigurosamente las especificaciones exigidas por el pliego para cada renglón cotizado contra la documentación técnica del producto ofertado adjunta.
+Sé estricto y objetivo: si un parámetro solicitado no aparece mencionado en el folleto/brochure, indicalo en "noAclarados" y calificá como "CUMPLE PARCIALMENTE" (nunca asumas que cumple si no está escrito). Si un parámetro es inferior o contradice lo pedido, calificá como "NO CUMPLE".
+
+Devolvé ÚNICAMENTE un JSON válido con esta estructura exacta:
+{
+  "resultados": [
+    {
+      "numeroRenglon": "1",
+      "productoSolicitado": "Nombre del ítem del pliego",
+      "productoOfertado": "Marca y Modelo exacto detectado en el brochure/ficha",
+      "estado": "CUMPLE" | "CUMPLE PARCIALMENTE" | "NO CUMPLE",
+      "resumenEjecutivo": "Explicación breve en 1 o 2 oraciones del dictamen técnico",
+      "cumple": [
+        "Parámetro técnico 1 que cumple con exactitud (ej: Potencia 1500W >= 1200W pedidos)"
+      ],
+      "noCumple": [
+        "Parámetro técnico que no cumple o difiere (dejar array vacío [] si no hay incumplimientos)"
+      ],
+      "noAclarados": [
+        "Dato exigido en el pliego que no figura en el folleto adjunto (ej: No especifica grado de protección IP)"
+      ]
+    }
+  ]
+}`
+                });
+
+                const systemInstruction = "Sos un ingeniero evaluador de ofertas técnicas en licitaciones. Analizás pliegos vs. brochures de fabricantes con rigor técnico. Respondé siempre en español y estrictamente en formato JSON válido.";
+
+                const responseJson = await callGeminiAPI(parts, systemInstruction);
+                appState.complianceResults = Array.isArray(responseJson.resultados) ? responseJson.resultados : [];
+
+                goToStep(3);
+                showToast('Matriz de cumplimiento generada con éxito.', 'success');
+
+            } catch (error) {
+                console.error(error);
+                showToast(`Error al evaluar cumplimiento: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                loader.classList.add('hidden');
+            }
+        }
+
+        // =====================================================================
+        // PASO 3: RENDERIZADO DE MATRIZ, FILTROS Y EXPORTACIÓN CSV
+        // =====================================================================
+        function renderStep3Results() {
+            const results = appState.complianceResults;
+
+            // Calcular KPIs
+            const total = results.length;
+            const cumple = results.filter(r => r.estado === 'CUMPLE').length;
+            const parcial = results.filter(r => r.estado === 'CUMPLE PARCIALMENTE').length;
+            const noCumple = results.filter(r => r.estado === 'NO CUMPLE').length;
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-cumple').textContent = cumple;
+            document.getElementById('kpi-parcial').textContent = parcial;
+            document.getElementById('kpi-nocumple').textContent = noCumple;
+
+            // Mostrar resumen de alertas legales si existen
+            const banner = document.getElementById('step3-legal-banner');
+            if (appState.pliegoData && appState.pliegoData.alertasLegales && appState.pliegoData.alertasLegales.length > 0) {
+                banner.classList.remove('hidden');
+                document.getElementById('step3-legal-summary').textContent = appState.pliegoData.alertasLegales.join(' • ');
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            filterResults(appState.activeFilter);
+        }
+
+        function filterResults(filterState) {
+            appState.activeFilter = filterState;
+
+            // Actualizar estilos de botones de filtro
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer transition';
+            });
+            const activeBtn = document.getElementById(`filter-btn-${filterState}`);
+            if (activeBtn) {
+                activeBtn.className = 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white cursor-pointer transition';
+            }
+
+            const filtered = filterState === 'ALL'
+                ? appState.complianceResults
+                : appState.complianceResults.filter(r => r.estado === filterState);
+
+            const container = document.getElementById('compliance-results-list');
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+                        No hay renglones evaluados bajo el filtro seleccionado.
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(item => {
+                let badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+                let borderAccent = 'border-l-emerald-500';
+                let badgeIcon = 'fa-circle-check text-emerald-600';
+
+                if (item.estado === 'CUMPLE PARCIALMENTE') {
+                    badgeClass = 'bg-amber-100 text-amber-800 border-amber-300';
+                    borderAccent = 'border-l-amber-500';
+                    badgeIcon = 'fa-circle-exclamation text-amber-600';
+                } else if (item.estado === 'NO CUMPLE') {
+                    badgeClass = 'bg-rose-100 text-rose-800 border-rose-300';
+                    borderAccent = 'border-l-rose-500';
+                    badgeIcon = 'fa-circle-xmark text-rose-600';
+                }
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 border-l-4 ${borderAccent} shadow-xs overflow-hidden">
+                        <!-- Cabecera del Renglón Evaluado -->
+                        <div class="p-5 sm:p-6 bg-slate-50/60 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white text-xs font-bold">Renglón #${escapeHTML(item.numeroRenglon)}</span>
+                                    <span class="text-xs font-medium text-slate-500">Solicitado: <strong class="text-slate-700">${escapeHTML(item.productoSolicitado)}</strong></span>
+                                </div>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900">
+                                    Producto Ofertado: <span class="text-indigo-700">${escapeHTML(item.productoOfertado || 'No identificado en folleto')}</span>
+                                </h3>
+                                <p class="text-xs sm:text-sm text-slate-600">${escapeHTML(item.resumenEjecutivo)}</p>
+                            </div>
+
+                            <div class="shrink-0 self-start md:self-center">
+                                <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border ${badgeClass}">
+                                    <i class="fa-solid ${badgeIcon}"></i>
+                                    ${escapeHTML(item.estado)}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Detalle en 3 Columnas: Cumple / No Cumple / No Aclarados -->
+                        <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-5">
+                            <!-- Columna 1: Cumple -->
+                            <div class="bg-emerald-50/40 rounded-xl p-4 border border-emerald-100">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-3 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-check text-emerald-600"></i> Especificaciones que CUMPLE
+                                </h4>
+                                <ul class="space-y-2 text-xs sm:text-sm text-slate-700">
+                                    ${(item.cumple && item.cumple.length > 0)
+                                        ? item.cumple.map(c => `<li class="flex items-start gap-2"><i class="fa-solid fa-circle-check text-emerald-500 mt-1 shrink-0 text-xs"></i><span>${escapeHTML(c)}</span></li>`).join('')
+                                        : '<li class="text-slate-400 italic">Sin puntos verificados.</li>'
+                                    }
+                                </ul>
+                            </div>
+
+                            <!-- Columna 2: No Cumple -->
+                            <div class="bg-rose-50/40 rounded-xl p-4 border border-rose-100">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-rose-800 mb-3 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-xmark text-rose-600"></i> NO CUMPLE o Difiere
+                                </h4>
+                                <ul class="space-y-2 text-xs sm:text-sm text-slate-700">
+                                    ${(item.noCumple && item.noCumple.length > 0)
+                                        ? item.noCumple.map(nc => `<li class="flex items-start gap-2"><i class="fa-solid fa-circle-xmark text-rose-500 mt-1 shrink-0 text-xs"></i><span class="font-medium text-rose-950">${escapeHTML(nc)}</span></li>`).join('')
+                                        : '<li class="text-emerald-700 font-medium text-xs"><i class="fa-solid fa-shield-check mr-1"></i>No se detectaron incumplimientos directos.</li>'
+                                    }
+                                </ul>
+                            </div>
+
+                            <!-- Columna 3: Puntos no aclarados / Alertas -->
+                            <div class="bg-amber-50/40 rounded-xl p-4 border border-amber-100">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-3 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-triangle-exclamation text-amber-600"></i> No Aclarado en Folleto
+                                </h4>
+                                <ul class="space-y-2 text-xs sm:text-sm text-slate-700">
+                                    ${(item.noAclarados && item.noAclarados.length > 0)
+                                        ? item.noAclarados.map(na => `<li class="flex items-start gap-2"><i class="fa-solid fa-circle-question text-amber-500 mt-1 shrink-0 text-xs"></i><span>${escapeHTML(na)}</span></li>`).join('')
+                                        : '<li class="text-slate-400 italic text-xs">Todos los parámetros solicitados están documentados.</li>'
+                                    }
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Exportación a CSV compatible con Excel (UTF-8 BOM + separador punto y coma)
+        function exportToCSV() {
+            if (!appState.complianceResults || appState.complianceResults.length === 0) {
+                showToast('No hay resultados para exportar.', 'warning');
+                return;
+            }
+
+            const sep = ';'; // Punto y coma abre directo en columnas en Excel en español
+            const headers = [
+                'Renglón',
+                'Producto Solicitado (Pliego)',
+                'Producto Ofertado (Brochure)',
+                'Estado de Cumplimiento',
+                'Dictamen Ejecutivo',
+                'Especificaciones que CUMPLE',
+                'Incumplimientos / Brechas (NO CUMPLE)',
+                'Puntos No Aclarados en Folleto',
+                'Alertas Legales/Administrativas del Pliego'
+            ];
+
+            const alertasGenerales = (appState.pliegoData?.alertasLegales || []).join(' | ');
+
+            const escapeCSV = (val) => {
+                const str = String(val || '').replace(/\r?\n|\r/g, ' ').replace(/"/g, '""');
+                return `"${str}"`;
+            };
+
+            const rows = appState.complianceResults.map(r => [
+                escapeCSV(r.numeroRenglon),
+                escapeCSV(r.productoSolicitado),
+                escapeCSV(r.productoOfertado),
+                escapeCSV(r.estado),
+                escapeCSV(r.resumenEjecutivo),
+                escapeCSV((r.cumple || []).join(' | ')),
+                escapeCSV((r.noCumple || []).join(' | ')),
+                escapeCSV((r.noAclarados || []).join(' | ')),
+                escapeCSV(alertasGenerales)
+            ].join(sep));
+
+            // BOM UTF-8 (\uFEFF) para que Excel reconozca tildes y eñes perfectamente
+            const csvContent = '\uFEFF' + [headers.map(escapeCSV).join(sep), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            const licNum = (appState.pliegoData?.numeroLicitacion || 'Licitacion').replace(/[^a-zA-Z0-9_-]/g, '_');
+            link.href = url;
+            link.setAttribute('download', `Matriz_Cumplimiento_${licNum}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Archivo Excel (CSV) descargado correctamente.', 'success');
+        }
+
+        // Copiar resumen al portapapeles (usando execCommand para compatibilidad con iframes)
+        function copySummaryToClipboard() {
+            if (!appState.complianceResults || appState.complianceResults.length === 0) return;
+
+            const lic = appState.pliegoData;
+            let text = `REPORTE DE CUMPLIMIENTO TÉCNICO - ${lic.licitante} (${lic.numeroLicitacion})\n`;
+            text += `Objeto: ${lic.objeto}\n`;
+            text += `====================================================\n\n`;
+
+            appState.complianceResults.forEach(r => {
+                text += `RENGLÓN #${r.numeroRenglon}: ${r.productoSolicitado}\n`;
+                text += `• Producto Ofertado: ${r.productoOfertado}\n`;
+                text += `• Estado: [${r.estado}]\n`;
+                text += `• Dictamen: ${r.resumenEjecutivo}\n`;
+                if (r.noCumple && r.noCumple.length > 0) {
+                    text += `• NO CUMPLE: ${r.noCumple.join('; ')}\n`;
+                }
+                if (r.noAclarados && r.noAclarados.length > 0) {
+                    text += `• NO ACLARADO: ${r.noAclarados.join('; ')}\n`;
+                }
+                text += `\n`;
+            });
+
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Resumen técnico copiado al portapapeles.', 'success');
+            } catch (err) {
+                showToast('No se pudo copiar al portapapeles.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // =====================================================================
+        // MODO DEMO DE PRUEBA (DATOS REALISTAS SIMULADOS)
+        // =====================================================================
+        function loadDemoScenario() {
+            appState.pliegoData = {
+                licitante: 'Ministerio de Salud — Hospital General de Agudos Dr. Ramos Mejía',
+                numeroLicitacion: 'Licitación Pública N° 42-0189-LPU26',
+                objeto: 'Adquisición de Equipamiento Biomédico para Unidad de Terapia Intensiva (UTI)',
+                plazoEntrega: '30 días corridos a partir de la notificación de la Orden de Compra',
+                lugarYGarantia: 'Depósito Biomédica CABA • Garantía integral mínima de 24 meses',
+                alertasLegales: [
+                    'Excluyente: Presentar Certificado de Registro de Producto Médico vigente emitido por ANMAT para cada renglón.',
+                    'Certificación de Calidad: El fabricante o importador debe acreditar norma ISO 13485 o ISO 9001 vigente.',
+                    'Muestra Física: Se exige presentación de equipo demo para evaluación clínica dentro de los 5 días hábiles posteriores a la apertura.'
+                ],
+                renglones: [
+                    {
+                        id: 'demo-r1',
+                        numero: '1',
+                        cantidad: '6',
+                        unidad: 'Equipos',
+                        descripcion: 'Monitor Multiparamétrico Modular de Alta Complejidad para UTI',
+                        especificaciones: 'Pantalla táctil color de al menos 15 pulgadas. Parámetros incluidos: ECG de 5/12 derivaciones, SpO2 tecnología Masimo o Nellcor, PANI, 2 canales de Temperatura, Capnografía (EtCO2) sidestream/mainstream y 2 canales de Presión Invasiva (PI). Batería interna con autonomía mínima de 3 horas. Conectividad HL7.',
+                        cotizar: true,
+                        brochureFiles: [{ name: 'Brochure_Mindray_BeneVision_N15.pdf', type: 'application/pdf', size: 1450000, base64: '' }],
+                        brochureUrl: 'https://www.mindray.com/es/products/patient-monitoring/benevision-n15',
+                        brochureText: 'Monitor Mindray BeneVision N15: Pantalla capacitiva 15.6" HD. Incluye ECG 12 derivaciones, SpO2 Masimo SET, NIBP, 2 Temp, 2 IBP y módulo EtCO2 sidestream. Batería de litio de 4 horas de autonomía. Protocolo HL7 nativo.'
+                    },
+                    {
+                        id: 'demo-r2',
+                        numero: '2',
+                        cantidad: '12',
+                        unidad: 'Unidades',
+                        descripcion: 'Bomba de Infusión Volumétrica Peristáltica de Doble Canal',
+                        especificaciones: 'Bomba volumétrica de 2 canales independientes. Rango de flujo de 0.1 a 1200 ml/h. Precisión +/- 5%. Pantalla LCD color. Detector ultrasónico de aire en línea y sensor de presión de oclusión ajustable en 3 niveles. Batería interna con autonomía mínima de 6 horas a 25 ml/h. Grado de protección IP34.',
+                        cotizar: true,
+                        brochureFiles: [{ name: 'Datasheet_Infusomat_DuoPro.pdf', type: 'application/pdf', size: 890000, base64: '' }],
+                        brochureUrl: '',
+                        brochureText: 'Bomba Volumétrica Doble Canal DuoPro V2: Rango 0.1 - 1200 ml/h, precisión +/- 5%, pantalla TFT color, sensor ultrasónico de burbujas y 3 niveles de oclusión. Batería Li-ion 6.5 horas a 25 ml/h. Nota: el folleto menciona resistencia a salpicaduras pero no especifica certificación IP34.'
+                    },
+                    {
+                        id: 'demo-r3',
+                        numero: '3',
+                        cantidad: '4',
+                        unidad: 'Equipos',
+                        descripcion: 'Cardiodesfibrilador Bifásico con Marcapasos Transcutáneo y Paletas Pediátricas',
+                        especificaciones: 'Onda bifásica exponencial truncada. Energía máxima seleccionable de hasta 360 Joules. Tiempo de carga a máxima energía menor a 7 segundos. Pantalla color de al menos 8 pulgadas. Debe incluir marcapasos externo no invasivo, paletas externas adulto/pediátricas integradas y registrador térmico de 3 canales.',
+                        cotizar: true,
+                        brochureFiles: [{ name: 'Folleto_CardioLife_TEC5600.pdf', type: 'application/pdf', size: 1120000, base64: '' }],
+                        brochureUrl: '',
+                        brochureText: 'Desfibrilador Bifásico CardioLife Lite-200: Onda bifásica, energía máxima hasta 200 Joules, carga rápida en 5 segundos, pantalla color de 7 pulgadas, incluye marcapasos transcutáneo y paletas adulto/pediátricas.'
+                    }
+                ]
+            };
+
+            appState.complianceResults = [
+                {
+                    numeroRenglon: '1',
+                    productoSolicitado: 'Monitor Multiparamétrico Modular de Alta Complejidad para UTI',
+                    productoOfertado: 'Mindray BeneVision N15',
+                    estado: 'CUMPLE',
+                    resumenEjecutivo: 'El equipo ofertado cumple e incluso supera todos los requerimientos técnicos solicitados en el pliego (pantalla, parámetros clínicos, autonomía y conectividad).',
+                    cumple: [
+                        'Pantalla táctil de 15.6" HD (supera el mínimo exigido de 15").',
+                        'Incluye ECG 5/12 derivaciones, SpO2 tecnología Masimo SET, PANI, 2 Temp, 2 PI y EtCO2 sidestream.',
+                        'Batería interna con 4 horas de autonomía (supera las 3 horas mínimas).',
+                        'Soporta protocolo de comunicación HL7 nativo.'
+                    ],
+                    noCumple: [],
+                    noAclarados: []
+                },
+                {
+                    numeroRenglon: '2',
+                    productoSolicitado: 'Bomba de Infusión Volumétrica Peristáltica de Doble Canal',
+                    productoOfertado: 'Bomba Volumétrica Doble Canal DuoPro V2',
+                    estado: 'CUMPLE PARCIALMENTE',
+                    resumenEjecutivo: 'Cumple con todas las prestaciones hidráulicas, de seguridad y batería, pero el folleto técnico no declara explícitamente el grado de estanqueidad IP34 exigido.',
+                    cumple: [
+                        'Doble canal independiente con rango de flujo de 0.1 a 1200 ml/h y precisión de ±5%.',
+                        'Detector ultrasónico de aire y sensor de oclusión ajustable en 3 niveles.',
+                        'Autonomía de batería de 6.5 horas a 25 ml/h (cumple mínimo de 6 horas).'
+                    ],
+                    noCumple: [],
+                    noAclarados: [
+                        'El pliego exige grado de protección IP34; el brochure solo menciona "resistencia a salpicaduras" sin certificar código IP. Se recomienda adjuntar manual de servicio o carta de fábrica.'
+                    ]
+                },
+                {
+                    numeroRenglon: '3',
+                    productoSolicitado: 'Cardiodesfibrilador Bifásico con Marcapasos Transcutáneo y Paletas Pediátricas',
+                    productoOfertado: 'Desfibrilador Bifásico CardioLife Lite-200',
+                    estado: 'NO CUMPLE',
+                    resumenEjecutivo: 'El modelo ofertado presenta desvíos técnicos excluyentes en energía máxima (200J vs 360J solicitados) y tamaño de pantalla (7" vs 8" mínimas).',
+                    cumple: [
+                        'Tecnología de onda bifásica y tiempo de carga de 5 segundos (< 7 segundos pedidos).',
+                        'Incluye marcapasos transcutáneo y paletas adulto/pediátricas.'
+                    ],
+                    noCumple: [
+                        'Energía máxima de 200 Joules: el pliego exige selección hasta 360 Joules.',
+                        'Pantalla color de 7 pulgadas: inferior a las 8 pulgadas mínimas requeridas.'
+                    ],
+                    noAclarados: [
+                        'No especifica si el registrador térmico integrado es de 3 canales.'
+                    ]
+                }
+            ];
+
+            // Mostrar Paso 1 completo y habilitar navegación fluida a Paso 2 y 3
+            renderPliegoResults();
+            goToStep(3);
+            showToast('Demo cargada: podés explorar los 3 pasos, probar los filtros y exportar el Excel (CSV).', 'success');
+        }
+    </script>
+</body>
+</html>
