@@ -233,7 +233,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 class="text-lg font-bold text-slate-900">2. Cargar Folletos, Manuales o Links de tus Productos</h2>
-            <p class="text-sm text-slate-500">Activá solo los renglones que vas a cotizar. Podés subir brochures en <strong>inglés u otro idioma</strong>: la IA los traducirá y comparará en español.</p>
+            <p class="text-sm text-slate-500">Activá solo los renglones que vas a cotizar. Es <strong>obligatorio</strong> adjuntar al menos un archivo, link o especificación en cada renglón activo.</p>
           </div>
 
           <!-- Catálogo Global Opcional -->
@@ -276,7 +276,7 @@
             </div>
             <div>
               <h1 class="font-bold text-slate-900 text-lg leading-tight">LicitaCheck <span class="text-indigo-600">ISKO</span></h1>
-              <p class="text-[11px] text-slate-500">Matriz de Cumplimiento Técnico de Licitación</p>
+              <p class="text-[11px] text-slate-500">Matriz de Cumplimiento Técnico y Requisitos de Licitación</p>
             </div>
           </div>
           <div class="text-right text-xs text-slate-600">
@@ -284,6 +284,8 @@
             <div id="print-numero"></div>
           </div>
         </div>
+        <!-- Resumen de plazos y alertas legales en el PDF -->
+        <div id="print-admin-summary" class="mt-3 pt-2.5 border-t border-slate-200 text-[11px] text-slate-700 space-y-1"></div>
       </div>
 
       <!-- KPIs -->
@@ -389,7 +391,8 @@
       globalBrochures: [],
       offers: {},
       comparisonResults: [],
-      activeFilter: 'ALL'
+      activeFilter: 'ALL',
+      validationAttempted: false
     };
 
     // ==================== INIT ====================
@@ -403,7 +406,7 @@
       const toast = document.getElementById('toast');
       document.getElementById('toastMsg').textContent = msg;
       toast.classList.remove('hidden');
-      setTimeout(() => toast.classList.add('hidden'), 3200);
+      setTimeout(() => toast.classList.add('hidden'), 3800);
     }
 
     function setLoading(show, title = 'Procesando...', subtitle = '') {
@@ -642,6 +645,7 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
         state.pliegoData = result;
 
         state.offers = {};
+        state.validationAttempted = false;
         (result.renglones || []).forEach((r, idx) => {
           const rid = r.id || `r${idx + 1}`;
           r.id = rid;
@@ -729,14 +733,24 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
     }
 
     // ==================== STEP 2: OFFERS & BROCHURES ====================
+    function hasOfferEvidence(offer) {
+      if (!offer) return false;
+      return (
+        state.globalBrochures.length > 0 ||
+        (offer.files && offer.files.length > 0) ||
+        (offer.urls && offer.urls.length > 0) ||
+        (offer.notes && offer.notes.trim().length > 0)
+      );
+    }
+
     function handleGlobalBrochures(files) {
       for (const f of files) state.globalBrochures.push(f);
-      renderGlobalBrochures();
+      renderStep2();
     }
 
     function removeGlobalBrochure(idx) {
       state.globalBrochures.splice(idx, 1);
-      renderGlobalBrochures();
+      renderStep2();
     }
 
     function renderGlobalBrochures() {
@@ -758,9 +772,18 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
       container.innerHTML = renglones.map(r => {
         const offer = state.offers[r.id] || { selected: true, files: [], urls: [], notes: '' };
         state.offers[r.id] = offer;
+        const valid = hasOfferEvidence(offer);
+        const showMissingAlert = offer.selected && !valid;
+
+        let cardBorder = 'border-slate-200 shadow-sm';
+        if (!offer.selected) {
+          cardBorder = 'border-slate-200/60 opacity-60';
+        } else if (state.validationAttempted && !valid) {
+          cardBorder = 'border-rose-400 ring-2 ring-rose-100 shadow-sm';
+        }
 
         return `
-          <div class="bg-white rounded-2xl border ${offer.selected ? 'border-slate-200 shadow-sm' : 'border-slate-200/60 opacity-60'} p-5 transition">
+          <div id="offer-card-${r.id}" class="bg-white rounded-2xl border ${cardBorder} p-5 transition">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <label class="flex items-center gap-3 cursor-pointer">
                 <input type="checkbox" ${offer.selected ? 'checked' : ''} onchange="toggleOfferRenglon('${r.id}', this.checked)" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
@@ -769,9 +792,22 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
                   <h4 class="text-sm font-bold text-slate-900">${escapeHtml(r.nombre)}</h4>
                 </div>
               </label>
-              <span class="text-xs font-medium px-2.5 py-1 rounded-full ${offer.selected ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-500'}">
-                ${offer.selected ? 'Incluido en oferta' : 'No cotiza'}
-              </span>
+
+              <div class="flex items-center gap-2">
+                ${showMissingAlert ? `
+                  <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                    <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Falta documentación obligatoria
+                  </span>
+                ` : offer.selected ? `
+                  <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Listo para evaluar
+                  </span>
+                ` : `
+                  <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">
+                    No cotiza
+                  </span>
+                `}
+              </div>
             </div>
 
             ${offer.selected ? `
@@ -786,7 +822,7 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
                     </button>
                   </div>
                   <div class="space-y-1.5">
-                    ${offer.files.length === 0 ? '<p class="text-[11px] text-slate-400 italic">Sin archivos específicos adjuntos (usará catálogo general o URL/notas).</p>' : ''}
+                    ${offer.files.length === 0 ? '<p class="text-[11px] text-slate-400 italic">Sin archivos específicos adjuntos.</p>' : ''}
                     ${offer.files.map((f, idx) => `
                       <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs">
                         <span class="truncate text-slate-700">${f.name}</span>
@@ -798,7 +834,7 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
 
                 <!-- URL o Notas Técnicas -->
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2">
-                  <label class="text-xs font-semibold text-slate-700 block">Link web del producto (opcional)</label>
+                  <label class="text-xs font-semibold text-slate-700 block">Link web del producto o especificaciones</label>
                   <div class="flex gap-2">
                     <input type="url" id="url-input-${r.id}" placeholder="https://fabricante.com/producto" class="flex-1 text-xs rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white">
                     <button onclick="addOfferUrl('${r.id}')" class="text-xs font-semibold bg-slate-800 text-white px-3 py-1.5 rounded-lg hover:bg-slate-700">Agregar</button>
@@ -809,7 +845,7 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
                       <button onclick="removeOfferUrl('${r.id}', ${idx})" class="text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3 h-3"></i></button>
                     </div>
                   `).join('')}
-                  <textarea rows="2" onchange="updateOfferNotes('${r.id}', this.value)" placeholder="Modelo ofrecido, aclaraciones o specs pegadas en cualquier idioma..." class="w-full text-xs rounded-lg border border-slate-300 p-2 bg-white">${escapeHtml(offer.notes)}</textarea>
+                  <textarea rows="2" oninput="updateOfferNotes('${r.id}', this.value)" placeholder="Modelo ofrecido, aclaraciones o specs pegadas en cualquier idioma..." class="w-full text-xs rounded-lg border border-slate-300 p-2 bg-white">${escapeHtml(offer.notes)}</textarea>
                 </div>
               </div>
             ` : ''}
@@ -849,7 +885,12 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
     }
 
     function updateOfferNotes(id, val) {
+      const wasValid = hasOfferEvidence(state.offers[id]);
       state.offers[id].notes = val;
+      const isNowValid = hasOfferEvidence(state.offers[id]);
+      if (wasValid !== isNowValid) {
+        renderStep2();
+      }
     }
 
     async function fetchUrlText(url) {
@@ -868,6 +909,17 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
       const selectedRenglones = (state.pliegoData?.renglones || []).filter(r => state.offers[r.id]?.selected);
       if (selectedRenglones.length === 0) {
         return showToast('Seleccioná al menos un renglón para evaluar');
+      }
+
+      // Validación obligatoria: cada renglón seleccionado debe tener archivo, link o notas (o catálogo general)
+      const missingRenglones = selectedRenglones.filter(r => !hasOfferEvidence(state.offers[r.id]));
+      if (missingRenglones.length > 0) {
+        state.validationAttempted = true;
+        renderStep2();
+        const firstMissing = document.getElementById(`offer-card-${missingRenglones[0].id}`);
+        if (firstMissing) firstMissing.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const nums = missingRenglones.map(r => r.numero).join(', ');
+        return showToast(`Falta cargar archivo, link o detalle en Renglón ${nums} (o destildalo si no cotizás)`);
       }
 
       setLoading(true, 'Evaluando cumplimiento técnico...', 'Cruzando especificaciones del pliego contra tus brochures (traduciendo y analizando en español).');
@@ -931,7 +983,16 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
 }`;
 
         const res = await callGemini(parts, systemPrompt);
-        state.comparisonResults = res.resultados || [];
+        state.comparisonResults = (res.resultados || []).map(item => {
+          const orig = (state.pliegoData?.renglones || []).find(
+            x => x.id === item.renglon_id || String(x.numero) === String(item.numero)
+          );
+          return {
+            ...item,
+            requisitos_pliego: orig?.especificaciones || item.requisitos_pliego || '',
+            cantidad_pliego: orig?.cantidad || ''
+          };
+        });
         goToStep(3);
         showToast('Evaluación completada en español');
       } catch (e) {
@@ -952,6 +1013,15 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
       document.getElementById('print-numero').textContent = state.pliegoData?.numero_licitacion
         ? `Expediente / N°: ${state.pliegoData.numero_licitacion}`
         : `Fecha: ${new Date().toLocaleDateString('es-AR')}`;
+
+      const adminEl = document.getElementById('print-admin-summary');
+      if (state.pliegoData) {
+        const alertas = (state.pliegoData.alertas_legales || []).join(' • ');
+        adminEl.innerHTML = `
+          <div><strong>Plazo de entrega:</strong> ${escapeHtml(state.pliegoData.plazo_entrega || 'No especificado')} &nbsp;|&nbsp; <strong>Garantía:</strong> ${escapeHtml(state.pliegoData.garantia || 'No especificado')}</div>
+          ${alertas ? `<div><strong>Requisitos legales/admin.:</strong> ${escapeHtml(alertas)}</div>` : ''}
+        `;
+      }
 
       filterResults(state.activeFilter);
     }
@@ -986,12 +1056,19 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
           icon = 'x-circle';
         }
 
+        const orig = (state.pliegoData?.renglones || []).find(
+          x => x.id === r.renglon_id || String(x.numero) === String(r.numero)
+        );
+        const reqText = r.requisitos_pliego || orig?.especificaciones || '';
+        const cantText = r.cantidad_pliego || orig?.cantidad || '';
+
         return `
           <div class="result-card border border-slate-200 rounded-2xl p-5 bg-white shadow-xs">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-bold text-indigo-600">RENGLÓN ${escapeHtml(r.numero)}</span>
+                  ${cantText ? `<span class="text-xs text-slate-400">•</span><span class="text-xs font-medium text-slate-500">${escapeHtml(cantText)}</span>` : ''}
                   <span class="text-xs text-slate-400">•</span>
                   <span class="text-xs font-medium text-slate-600">Producto evaluado: <strong>${escapeHtml(r.producto_ofrecido)}</strong></span>
                 </div>
@@ -1006,7 +1083,16 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
               </div>
             </div>
 
-            <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            ${reqText ? `
+              <div class="mt-3.5 bg-indigo-50/50 border border-indigo-100 rounded-xl p-3 text-xs text-slate-700">
+                <span class="font-bold text-indigo-950 block mb-1 flex items-center gap-1.5">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5 text-indigo-600"></i> Lo solicitado en los requisitos del pliego:
+                </span>
+                <p class="leading-relaxed text-slate-700">${escapeHtml(reqText)}</p>
+              </div>
+            ` : ''}
+
+            <div class="mt-3.5 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div class="bg-emerald-50/50 border border-emerald-100 rounded-xl p-3.5">
                 <h5 class="font-bold text-emerald-900 mb-2 flex items-center gap-1.5">
                   <i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Especificaciones que CUMPLE
@@ -1054,6 +1140,7 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
       const headers = [
         'Renglon',
         'Item Solicitado',
+        'Requisitos del Pliego',
         'Producto Ofrecido',
         'Estado',
         'Cumplimiento (%)',
@@ -1062,16 +1149,22 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
         'Recomendacion'
       ];
 
-      const rows = state.comparisonResults.map(r => [
-        r.numero,
-        r.item_pliego,
-        r.producto_ofrecido,
-        r.estado,
-        r.puntaje,
-        (r.cumple_puntos || []).join(' | '),
-        (r.no_cumple_puntos || []).join(' | '),
-        r.recomendacion || ''
-      ]);
+      const rows = state.comparisonResults.map(r => {
+        const orig = (state.pliegoData?.renglones || []).find(
+          x => x.id === r.renglon_id || String(x.numero) === String(r.numero)
+        );
+        return [
+          r.numero,
+          r.item_pliego,
+          r.requisitos_pliego || orig?.especificaciones || '',
+          r.producto_ofrecido,
+          r.estado,
+          r.puntaje,
+          (r.cumple_puntos || []).join(' | '),
+          (r.no_cumple_puntos || []).join(' | '),
+          r.recomendacion || ''
+        ];
+      });
 
       const csvContent = [headers, ...rows]
         .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(';'))
@@ -1154,6 +1247,8 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
           renglon_id: "r1",
           numero: "1",
           item_pliego: "Monitor Multiparamétrico de Terapia Intensiva",
+          requisitos_pliego: "Pantalla táctil color mínimo 15 pulgadas, medición de ECG 5 derivaciones, SpO2, PANI, 2 temperaturas, capnografía EtCO2 incluida, batería interna autonomía mínima 4 horas.",
+          cantidad_pliego: "15 unidades",
           producto_ofrecido: "Mindray BeneVision N15",
           estado: "CUMPLE",
           puntaje: 100,
@@ -1169,6 +1264,8 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
           renglon_id: "r2",
           numero: "2",
           item_pliego: "Bomba de Infusión Volumétrica de Doble Canal",
+          requisitos_pliego: "Flujo programable de 0.1 a 1200 ml/h, precisión +/- 3%, detector ultrasónico de burbujas de aire, compatible con sets estándar universales, batería 6 horas.",
+          cantidad_pliego: "8 unidades",
           producto_ofrecido: "InfuSmart Dual Pro",
           estado: "PARCIAL",
           puntaje: 80,
@@ -1185,6 +1282,8 @@ Compara cada renglón solicitado contra la documentación del producto ofrecido 
           renglon_id: "r3",
           numero: "3",
           item_pliego: "Desfibrilador Bifásico con Marcapasos Externo",
+          requisitos_pliego: "Energía hasta 360 Joules, pantalla LCD 8 pulgadas, modo DEA y manual, paletas adulto/pediátricas integradas, impresora térmica incorporada, peso máximo 6 kg.",
+          cantidad_pliego: "4 unidades",
           producto_ofrecido: "CardioShock 200B",
           estado: "NO CUMPLE",
           puntaje: 45,
