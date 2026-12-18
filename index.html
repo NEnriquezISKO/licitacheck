@@ -908,6 +908,81 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
     }
 
     // ==================== STEP 3: COMPARISON ====================
+    function getComparisonSystemPrompt(isReanalysis = false) {
+      return `Eres un ingeniero auditor especialista en licitaciones.
+REGLA OBLIGATORIA DE IDIOMA: Tanto el pliego como los brochures, manuales o páginas web pueden estar en INGLÉS, CHINO, ALEMÁN, PORTUGUÉS o cualquier otro idioma. Debes leerlos, convertir o comparar unidades si difieren (ej. pulgadas a mm, lbs a kg, °F a °C) y REDACTAR EL 100% DE TU ANÁLISIS, CAMPOS Y OBSERVACIONES ESTRICTAMENTE EN ESPAÑOL. No dejes frases ni explicaciones en inglés.
+
+REGLA OBLIGATORIA DE EVALUACIÓN EN CONJUNTO (KITS / SUMATORIA DE PRODUCTOS):
+Cuando un mismo renglón tenga DOS O MÁS archivos adjuntos, links o notas (por ejemplo: un equipo principal y un accesorio solicitado), DEBES EVALUARLOS EN CONJUNTO COMO UNA SOLA OFERTA INTEGRADA. Si el producto A cumple parte de los requisitos solicitados y el producto B cumple el resto de los requisitos solicitados, entonces el renglón SÍ cumple esos puntos por la sumatoria de ambos. En el campo "producto_ofrecido" debes listar TODOS los modelos/equipos combinados unidos con "+" (ej: "Lámpara Marca X + Tonómetro Marca Y").
+
+REGLA OBLIGATORIA DE PRODUCTOS NO SOLICITADOS (EXTRA / FUERA DE PLIEGO):
+Verifica estrictamente que cada equipo, accesorio o manual adjuntado esté REALMENTE SOLICITADO en los requisitos de ese renglón del pliego.
+Si se adjuntó un manual, folleto, link o descripción de un producto o accesorio que NO fue solicitado en ninguna parte de ese renglón (por ejemplo: adjuntar un tonómetro de aplanación en un renglón que solo pide lámpara de hendidura y lupa 90D), BAJO NINGÚN CONCEPTO lo pongas en "cumple_puntos". En su lugar, DEBES señalarlo explícitamente en "no_cumple_puntos" redactando algo como: "Se adjuntó documentación de [nombre/modelo del producto], el cual NO está solicitado en los requisitos de este renglón (verificar si fue cargado por error o aclarar si se ofrece como adicional sin cargo/opcional)".
+
+${isReanalysis ? 'ATENCIÓN (RE-ANÁLISIS SOLICITADO): El usuario pidió volver a revisar este renglón con máximo rigor. Audita cada requisito palabra por palabra contra cada archivo adjunto, detecta cualquier dato faltante o producto no solicitado, y evita omisiones o aprobaciones falsas.' : ''}
+
+Compara cada renglón solicitado contra la documentación del producto o conjunto ofrecido y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
+{
+  "resultados": [
+    {
+      "renglon_id": "r1",
+      "numero": "1",
+      "item_pliego": "Nombre del ítem solicitado (en español)",
+      "producto_ofrecido": "Marca y modelo detectado en el brochure/nota, o todos unidos con '+' si son varios equipos (o 'No especificado')",
+      "estado": "CUMPLE" | "PARCIAL" | "NO CUMPLE",
+      "puntaje": 95,
+      "cumple_puntos": [
+        "Lista en español de SOLO los parámetros técnicos SOLICITADOS en el pliego que SÍ cumple con datos concretos del brochure (indicando qué equipo lo cumple si es un kit)"
+      ],
+      "no_cumple_puntos": [
+        "Lista en español de los parámetros solicitados que NO cumple, que faltan aclarar, O de cualquier producto/accesorio adjunto que NO fue solicitado en el renglón (si todo cumple exactamente y no hay extras no solicitados, array vacío [])"
+      ],
+      "recomendacion": "Consejo práctico en español para el equipo de licitaciones (ej: retirar documentación no solicitada, presentar nota aclaratoria, verificar compatibilidad física/montaje, etc.)"
+    }
+  ]
+}`;
+    }
+
+    async function buildPartsForRenglones(renglonesList) {
+      const parts = [];
+
+      if (state.globalBrochures.length > 0) {
+        parts.push({ text: '=== CATÁLOGO GENERAL DE LA EMPRESA OFERENTE ===' });
+        const gParts = await prepareGeminiParts(state.globalBrochures);
+        parts.push(...gParts);
+      }
+
+      for (const r of renglonesList) {
+        const offer = state.offers[r.id] || { files: [], urls: [], notes: '' };
+        const isCombo = offer.files.length > 1;
+        parts.push({
+          text: `\n==============================
+RENGLÓN A EVALUAR:
+- ID: ${r.id}
+- Número: ${r.numero}
+- Ítem solicitado: ${r.nombre}
+- Cantidad: ${r.cantidad}
+- Requisitos técnicos del pliego (SOLO esto fue solicitado): ${r.especificaciones}
+- Cantidad de archivos adjuntos para este renglón: ${offer.files.length}${isCombo ? ' (EVALUAR EN CONJUNTO — Y ALERTAR SI ALGÚN ARCHIVO CORRESPONDE A UN PRODUCTO NO SOLICITADO EN ESTE RENGLÓN)' : ''}
+- Notas / Modelo indicado por oferente: ${offer.notes || 'Ninguna'}
+==============================`
+        });
+
+        if (offer.files.length > 0) {
+          parts.push({ text: `--- Documentación adjunta específica para Renglón ${r.numero} ---` });
+          const fParts = await prepareGeminiParts(offer.files);
+          parts.push(...fParts);
+        }
+
+        for (const u of offer.urls) {
+          const webContent = await fetchUrlText(u);
+          parts.push({ text: `--- Contenido extraído de URL (${u}) para Renglón ${r.numero} ---\n${webContent}` });
+        }
+      }
+
+      return parts;
+    }
+
     async function runComparison() {
       const selectedRenglones = (state.pliegoData?.renglones || []).filter(r => state.offers[r.id]?.selected);
       if (selectedRenglones.length === 0) {
@@ -926,70 +1001,8 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
 
       setLoading(true, 'Evaluando cumplimiento técnico...', 'Cruzando especificaciones del pliego contra tus brochures en conjunto (en español).');
       try {
-        const parts = [];
-
-        if (state.globalBrochures.length > 0) {
-          parts.push({ text: '=== CATÁLOGO GENERAL DE LA EMPRESA OFERENTE ===' });
-          const gParts = await prepareGeminiParts(state.globalBrochures);
-          parts.push(...gParts);
-        }
-
-        for (const r of selectedRenglones) {
-          const offer = state.offers[r.id];
-          const isCombo = offer.files.length > 1;
-          parts.push({
-            text: `\n==============================
-RENGLÓN A EVALUAR:
-- ID: ${r.id}
-- Número: ${r.numero}
-- Ítem solicitado: ${r.nombre}
-- Cantidad: ${r.cantidad}
-- Requisitos técnicos del pliego: ${r.especificaciones}
-- Cantidad de archivos adjuntos para este renglón: ${offer.files.length}${isCombo ? ' (EVALUAR LA SUMATORIA DE TODOS COMO UNA ÚNICA SOLUCIÓN / KIT INTEGRADO)' : ''}
-- Notas / Modelo indicado por oferente: ${offer.notes || 'Ninguna'}
-==============================`
-          });
-
-          if (offer.files.length > 0) {
-            parts.push({ text: `--- Documentación adjunta específica para Renglón ${r.numero} (evaluar en conjunto) ---` });
-            const fParts = await prepareGeminiParts(offer.files);
-            parts.push(...fParts);
-          }
-
-          for (const u of offer.urls) {
-            const webContent = await fetchUrlText(u);
-            parts.push({ text: `--- Contenido extraído de URL (${u}) para Renglón ${r.numero} ---\n${webContent}` });
-          }
-        }
-
-        const systemPrompt = `Eres un ingeniero auditor especialista en licitaciones.
-REGLA OBLIGATORIA DE IDIOMA: Tanto el pliego como los brochures, manuales o páginas web pueden estar en INGLÉS, CHINO, ALEMÁN, PORTUGUÉS o cualquier otro idioma. Debes leerlos, convertir o comparar unidades si difieren (ej. pulgadas a mm, lbs a kg, °F a °C) y REDACTAR EL 100% DE TU ANÁLISIS, CAMPOS Y OBSERVACIONES ESTRICTAMENTE EN ESPAÑOL. No dejes frases ni explicaciones en inglés.
-
-REGLA OBLIGATORIA DE EVALUACIÓN EN CONJUNTO (KITS / SUMATORIA DE PRODUCTOS):
-Cuando un mismo renglón tenga DOS O MÁS archivos adjuntos, links o notas (por ejemplo: un equipo principal y un accesorio como "Lámpara de hendidura + Tonómetro de aplanación"), DEBES EVALUARLOS EN CONJUNTO COMO UNA SOLA OFERTA INTEGRADA. Si el producto A cumple parte de los requisitos y el producto B cumple el resto, entonces el renglón SÍ cumple esos puntos por la sumatoria de ambos. En el campo "producto_ofrecido" debes listar TODOS los modelos/equipos combinados unidos con "+" (ej: "Lámpara Marca X + Tonómetro Marca Y") y en "cumple_puntos" indicar brevemente qué equipo aporta cada especificación cuando sea relevante.
-
-Compara cada renglón solicitado contra la documentación del producto o conjunto ofrecido y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
-{
-  "resultados": [
-    {
-      "renglon_id": "r1",
-      "numero": "1",
-      "item_pliego": "Nombre del ítem solicitado (en español)",
-      "producto_ofrecido": "Marca y modelo detectado en el brochure/nota, o todos unidos con '+' si son varios equipos (o 'No especificado')",
-      "estado": "CUMPLE" | "PARCIAL" | "NO CUMPLE",
-      "puntaje": 95,
-      "cumple_puntos": [
-        "Lista en español de los parámetros técnicos que SÍ cumple con datos concretos del brochure (indicando qué equipo lo cumple si es un kit)"
-      ],
-      "no_cumple_puntos": [
-        "Lista en español de los parámetros que NO cumple o que faltan aclarar en los folletos (si cumple todo, array vacío [])"
-      ],
-      "recomendacion": "Consejo práctico en español para el equipo de licitaciones (ej: presentar nota aclaratoria, verificar compatibilidad física/montaje entre los equipos combinados, buscar alternativa, etc.)"
-    }
-  ]
-}`;
-
-        const res = await callGemini(parts, systemPrompt);
+        const parts = await buildPartsForRenglones(selectedRenglones);
+        const res = await callGemini(parts, getComparisonSystemPrompt(false));
         state.comparisonResults = (res.resultados || []).map(item => {
           const orig = (state.pliegoData?.renglones || []).find(
             x => x.id === item.renglon_id || String(x.numero) === String(item.numero)
@@ -1004,6 +1017,52 @@ Compara cada renglón solicitado contra la documentación del producto o conjunt
         showToast('Evaluación completada en español');
       } catch (e) {
         alert('Error durante la evaluación: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function reanalyzeRenglon(renglonId, numero) {
+      const orig = (state.pliegoData?.renglones || []).find(
+        x => x.id === renglonId || String(x.numero) === String(numero)
+      );
+      if (!orig) {
+        return showToast('No se encontró la información original de este renglón');
+      }
+
+      const offer = state.offers[orig.id];
+      if (!hasOfferEvidence(offer)) {
+        return showToast(`Falta documentación en Renglón ${orig.numero}. Volvé al Paso 2 para adjuntar archivos.`);
+      }
+
+      setLoading(true, `Volviendo a analizar Renglón ${orig.numero}...`, 'Realizando una segunda auditoría estricta sobre los requisitos y archivos adjuntos.');
+      try {
+        const parts = await buildPartsForRenglones([orig]);
+        const res = await callGemini(parts, getComparisonSystemPrompt(true));
+        const updated = res.resultados?.[0];
+        if (!updated) throw new Error('La IA no devolvió un resultado válido para este renglón.');
+
+        const enriched = {
+          ...updated,
+          renglon_id: orig.id,
+          numero: orig.numero,
+          requisitos_pliego: orig.especificaciones || updated.requisitos_pliego || '',
+          cantidad_pliego: orig.cantidad || ''
+        };
+
+        const idx = state.comparisonResults.findIndex(
+          x => x.renglon_id === orig.id || String(x.numero) === String(orig.numero)
+        );
+        if (idx !== -1) {
+          state.comparisonResults[idx] = enriched;
+        } else {
+          state.comparisonResults.push(enriched);
+        }
+
+        renderStep3();
+        showToast(`Renglón ${orig.numero} re-analizado correctamente`);
+      } catch (e) {
+        alert(`Error al volver a analizar Renglón ${orig.numero}: ` + e.message);
       } finally {
         setLoading(false);
       }
@@ -1082,11 +1141,15 @@ Compara cada renglón solicitado contra la documentación del producto o conjunt
                 <h4 class="text-base font-bold text-slate-900 mt-1">${escapeHtml(r.item_pliego)}</h4>
               </div>
 
-              <div class="flex items-center gap-2 self-start sm:self-center">
+              <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${badgeClass}">
                   <i data-lucide="${icon}" class="w-4 h-4"></i>
                   ${escapeHtml(r.estado)} (${r.puntaje}%)
                 </span>
+                <button onclick="reanalyzeRenglon('${escapeHtml(r.renglon_id || '')}', '${escapeHtml(r.numero)}')" class="no-print inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition" title="Volver a analizar este renglón">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>Volver a analizar</span>
+                </button>
               </div>
             </div>
 
