@@ -61,18 +61,24 @@
 
   <!-- Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <div class="bg-indigo-600 text-white p-2 rounded-lg shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="bg-indigo-600 text-white p-2 rounded-lg shadow-sm shrink-0">
           <i data-lucide="file-check-2" class="w-5 h-5"></i>
         </div>
-        <div>
-          <h1 class="font-bold text-slate-900 text-lg leading-tight">LicitaCheck <span class="text-indigo-600">ISKO</span></h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Análisis técnico y legal automatizado de pliegos</p>
+        <div class="min-w-0">
+          <h1 class="font-bold text-slate-900 text-lg leading-tight truncate">LicitaCheck <span class="text-indigo-600">ISKO</span></h1>
+          <p class="text-xs text-slate-500 hidden sm:block truncate">Análisis técnico y legal automatizado de pliegos</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openCodesModal()" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border transition flex items-center gap-1.5 bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">
+          <i data-lucide="barcode" class="w-4 h-4 text-indigo-600"></i>
+          <span class="hidden sm:inline">Códigos Internos</span>
+          <span id="codesCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">0</span>
+        </button>
+
         <button onclick="openApiModal()" id="apiKeyBtn" class="text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border transition flex items-center gap-1.5 bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100">
           <i data-lucide="key" class="w-4 h-4"></i>
           <span id="apiKeyBtnText">Configurar API Key</span>
@@ -97,7 +103,7 @@
           <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-slate-200 text-slate-600 font-bold text-xs sm:text-sm flex items-center justify-center shrink-0">2</div>
           <div class="min-w-0">
             <div class="text-xs sm:text-sm font-semibold text-slate-700 truncate">Nuestros Productos</div>
-            <div class="text-[11px] text-slate-500 hidden sm:block truncate">Brochures, manuales o URLs</div>
+            <div class="text-[11px] text-slate-500 hidden sm:block truncate">Brochures, códigos o URLs</div>
           </div>
         </button>
 
@@ -222,22 +228,25 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">2. Cargar Folletos, Manuales o Links de tus Productos</h2>
-            <p class="text-sm text-slate-500">Activá solo los renglones que vas a cotizar. Podés subir <strong>uno o varios archivos por renglón</strong> (ej. equipo principal + accesorio): la IA los evaluará <strong>en conjunto</strong> e indicará de qué archivo y página sale cada dato.</p>
+            <h2 class="text-lg font-bold text-slate-900">2. Cargar Folletos, Manuales, URLs y Códigos Internos</h2>
+            <p class="text-sm text-slate-500">Activá solo los renglones que vas a cotizar. Podés subir <strong>uno o varios archivos por renglón</strong> y asignar los <strong>códigos internos</strong> a presupuestar.</p>
           </div>
 
           <!-- Catálogo Global Opcional -->
-          <div class="shrink-0">
+          <div class="shrink-0 flex flex-wrap gap-2">
             <input type="file" id="globalBrochureInput" class="hidden" multiple accept=".pdf,.txt,.png,.jpg,.jpeg,.webp" onchange="handleGlobalBrochures(this.files); this.value='';">
             <button onclick="document.getElementById('globalBrochureInput').click()" class="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3.5 py-2 rounded-xl transition flex items-center gap-2">
               <i data-lucide="folder-plus" class="w-4 h-4 text-indigo-600"></i>
-              <span>Subir Catálogo General (aplica a todos)</span>
+              <span>Subir Catálogo General</span>
             </button>
           </div>
         </div>
 
         <div id="globalBrochuresList" class="mt-3 flex flex-wrap gap-2"></div>
       </div>
+
+      <!-- Datalist compartido para desplegable de códigos internos -->
+      <datalist id="internalCodesDatalist"></datalist>
 
       <!-- Tarjetas por Renglón -->
       <div id="offerRenglonesContainer" class="space-y-4"></div>
@@ -326,7 +335,7 @@
 
         <div class="no-print mt-6 pt-4 border-t border-slate-100 flex justify-between items-center">
           <button onclick="goToStep(2)" class="text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i> Modificar Productos Oferentes
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Modificar Productos / Códigos
           </button>
         </div>
       </div>
@@ -340,6 +349,77 @@
       <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-4"></div>
       <h3 id="loadingTitle" class="text-base font-bold text-slate-900">Analizando documentación...</h3>
       <p id="loadingSubtitle" class="text-xs text-slate-500 mt-1">La IA está leyendo los archivos, traduciendo especificaciones y extrayendo parámetros en español.</p>
+    </div>
+  </div>
+
+  <!-- Catálogo de Códigos Internos Modal -->
+  <div id="codesModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl fade-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="barcode" class="w-5 h-5 text-indigo-600"></i> Catálogo de Códigos Internos
+          </h3>
+          <p class="text-xs text-slate-500">Se guarda localmente en este navegador para seleccionarlos rápido en cada renglón.</p>
+        </div>
+        <button onclick="closeCodesModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5 flex-1">
+        <!-- Agregar uno -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <span class="text-xs font-bold text-slate-700 block">Agregar código individual</span>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" id="newCodeInput" placeholder="Código (ej: 10452)" class="text-xs rounded-lg border border-slate-300 px-3 py-2 bg-white font-mono focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+            <input type="text" id="newCodeNameInput" placeholder="Descripción / Producto" onkeydown="if(event.key==='Enter') addSingleCatalogCode()" class="sm:col-span-2 text-xs rounded-lg border border-slate-300 px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+          </div>
+          <div class="flex justify-end">
+            <button onclick="addSingleCatalogCode()" class="text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-1.5 rounded-lg flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar al catálogo
+            </button>
+          </div>
+        </div>
+
+        <!-- Importación masiva -->
+        <details class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <summary class="text-xs font-bold text-indigo-700 cursor-pointer select-none flex items-center gap-1.5">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar varios códigos desde Excel / CSV / TXT
+          </summary>
+          <div class="mt-3 space-y-2.5">
+            <p class="text-[11px] text-slate-600">Pegá una línea por producto (ej: <code>10452;Lámpara de hendidura SL-520</code>, separado por coma, tabulación de Excel o guion) o subí un archivo:</p>
+            <textarea id="bulkCodesInput" rows="4" class="w-full text-xs font-mono rounded-lg border border-slate-300 p-2.5 bg-white" placeholder="10452;Lámpara de hendidura SL-520&#10;10498;Tonómetro de aplanación RU-100&#10;20115;Lupa Oftalmológica 90D"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <input type="file" id="bulkCodesFile" class="hidden" accept=".csv,.txt" onchange="importCodesFromFile(this.files[0]); this.value='';">
+                <button onclick="document.getElementById('bulkCodesFile').click()" class="text-xs font-medium text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                  <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i> Cargar archivo .CSV / .TXT
+                </button>
+              </div>
+              <button onclick="importBulkCodes()" class="text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded-lg">
+                Importar lista
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Lista de códigos cargados -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">Códigos guardados (<span id="catalogTotalText">0</span>)</span>
+            <div class="flex items-center gap-2">
+              <input type="text" id="catalogSearchInput" oninput="renderCatalogList()" placeholder="Buscar código o producto..." class="text-xs rounded-lg border border-slate-300 px-2.5 py-1 bg-white w-44">
+              <button onclick="clearAllCatalogCodes()" class="text-[11px] font-medium text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg">Vaciar</button>
+            </div>
+          </div>
+          <div id="catalogListContainer" class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-60 overflow-y-auto bg-white"></div>
+        </div>
+      </div>
+
+      <div class="px-6 py-3 border-t border-slate-100 flex justify-end">
+        <button onclick="closeCodesModal()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-5 py-2 rounded-xl">Listo</button>
+      </div>
     </div>
   </div>
 
@@ -373,13 +453,24 @@
 
   <script>
     // ==================== STATE ====================
+    function loadSavedCodes() {
+      try {
+        const raw = localStorage.getItem('licitacheck_internal_codes');
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
     let state = {
       apiKey: localStorage.getItem('gemini_api_key') || '',
+      internalCodes: loadSavedCodes(), // [{ code: '10452', name: 'Lámpara SL-520' }]
       currentStep: 1,
       pliegoFiles: [],
       pliegoData: null,
       globalBrochures: [],
-      offers: {},
+      offers: {}, // { renglonId: { selected: true, files: [], urls: [], notes: '', codes: [] } }
       comparisonResults: [],
       activeFilter: 'ALL',
       validationAttempted: false
@@ -389,6 +480,8 @@
     document.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
       updateApiKeyBadge();
+      updateCodesBadge();
+      refreshCodesDatalist();
       setupDragAndDrop();
     });
 
@@ -408,6 +501,198 @@
       } else {
         el.classList.add('hidden');
       }
+    }
+
+    // ==================== INTERNAL CODES CATALOG ====================
+    function persistCodes() {
+      localStorage.setItem('licitacheck_internal_codes', JSON.stringify(state.internalCodes));
+      updateCodesBadge();
+      refreshCodesDatalist();
+    }
+
+    function updateCodesBadge() {
+      const badge = document.getElementById('codesCountBadge');
+      if (badge) badge.textContent = state.internalCodes.length;
+    }
+
+    function refreshCodesDatalist() {
+      const dl = document.getElementById('internalCodesDatalist');
+      if (!dl) return;
+      dl.innerHTML = state.internalCodes.map(c => {
+        const label = c.name ? `${c.code} - ${c.name}` : c.code;
+        return `<option value="${escapeHtml(label)}"></option>`;
+      }).join('');
+    }
+
+    function openCodesModal() {
+      document.getElementById('codesModal').classList.remove('hidden');
+      renderCatalogList();
+      lucide.createIcons();
+    }
+
+    function closeCodesModal() {
+      document.getElementById('codesModal').classList.add('hidden');
+      if (state.currentStep === 2) renderStep2();
+      if (state.currentStep === 3) renderStep3();
+    }
+
+    function addSingleCatalogCode() {
+      const code = document.getElementById('newCodeInput').value.trim();
+      const name = document.getElementById('newCodeNameInput').value.trim();
+      if (!code) return showToast('Ingresá un código interno');
+
+      const existingIdx = state.internalCodes.findIndex(c => c.code.toLowerCase() === code.toLowerCase());
+      if (existingIdx !== -1) {
+        state.internalCodes[existingIdx] = { code, name: name || state.internalCodes[existingIdx].name };
+        showToast(`Código ${code} actualizado`);
+      } else {
+        state.internalCodes.push({ code, name });
+        showToast(`Código ${code} agregado al catálogo`);
+      }
+
+      document.getElementById('newCodeInput').value = '';
+      document.getElementById('newCodeNameInput').value = '';
+      persistCodes();
+      renderCatalogList();
+    }
+
+    function parseBulkLines(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let added = 0;
+      for (const line of lines) {
+        let code = '';
+        let name = '';
+        if (line.includes('\t')) {
+          const parts = line.split('\t');
+          code = (parts[0] || '').trim();
+          name = parts.slice(1).join(' ').trim();
+        } else if (line.includes(';')) {
+          const parts = line.split(';');
+          code = (parts[0] || '').trim();
+          name = parts.slice(1).join(' ').trim();
+        } else if (line.includes(',')) {
+          const parts = line.split(',');
+          code = (parts[0] || '').trim();
+          name = parts.slice(1).join(',').trim();
+        } else if (line.includes(' - ')) {
+          const idx = line.indexOf(' - ');
+          code = line.slice(0, idx).trim();
+          name = line.slice(idx + 3).trim();
+        } else {
+          code = line;
+        }
+
+        // Ignorar posible fila de encabezado
+        if (!code || ['codigo', 'código', 'code', 'sku'].includes(code.toLowerCase())) continue;
+
+        const existingIdx = state.internalCodes.findIndex(c => c.code.toLowerCase() === code.toLowerCase());
+        if (existingIdx !== -1) {
+          state.internalCodes[existingIdx] = { code, name: name || state.internalCodes[existingIdx].name };
+        } else {
+          state.internalCodes.push({ code, name });
+        }
+        added++;
+      }
+      return added;
+    }
+
+    function importBulkCodes() {
+      const txt = document.getElementById('bulkCodesInput').value.trim();
+      if (!txt) return showToast('Pegá al menos una línea con códigos');
+      const count = parseBulkLines(txt);
+      document.getElementById('bulkCodesInput').value = '';
+      persistCodes();
+      renderCatalogList();
+      showToast(`${count} código(s) importados al catálogo`);
+    }
+
+    async function importCodesFromFile(file) {
+      if (!file) return;
+      try {
+        const text = await fileToText(file);
+        const count = parseBulkLines(text);
+        persistCodes();
+        renderCatalogList();
+        showToast(`${count} código(s) importados desde ${file.name}`);
+      } catch {
+        showToast('No se pudo leer el archivo de códigos');
+      }
+    }
+
+    function deleteCatalogCode(idx) {
+      state.internalCodes.splice(idx, 1);
+      persistCodes();
+      renderCatalogList();
+    }
+
+    function clearAllCatalogCodes() {
+      if (state.internalCodes.length === 0) return;
+      if (!confirm('¿Querés borrar todos los códigos internos guardados en este navegador?')) return;
+      state.internalCodes = [];
+      persistCodes();
+      renderCatalogList();
+      showToast('Catálogo de códigos vaciado');
+    }
+
+    function renderCatalogList() {
+      const container = document.getElementById('catalogListContainer');
+      const totalEl = document.getElementById('catalogTotalText');
+      const query = (document.getElementById('catalogSearchInput')?.value || '').trim().toLowerCase();
+
+      totalEl.textContent = state.internalCodes.length;
+
+      const filtered = state.internalCodes
+        .map((c, idx) => ({ ...c, idx }))
+        .filter(c => !query || c.code.toLowerCase().includes(query) || (c.name || '').toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-6 italic">${state.internalCodes.length === 0 ? 'Todavía no hay códigos cargados. Agregá uno arriba o importá tu listado desde Excel.' : 'No se encontraron coincidencias.'}</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => `
+        <div class="flex items-center justify-between px-3.5 py-2 text-xs hover:bg-slate-50">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded shrink-0">${escapeHtml(c.code)}</span>
+            <span class="text-slate-700 truncate">${escapeHtml(c.name || 'Sin descripción')}</span>
+          </div>
+          <button onclick="deleteCatalogCode(${c.idx})" class="text-slate-400 hover:text-rose-600 p-1 shrink-0" title="Eliminar">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function addOfferCode(renglonId) {
+      const input = document.getElementById(`code-input-${renglonId}`);
+      if (!input) return;
+      const raw = input.value.trim();
+      if (!raw) return;
+
+      const offer = state.offers[renglonId];
+      if (!Array.isArray(offer.codes)) offer.codes = [];
+
+      // Evitar duplicados exactos
+      if (offer.codes.some(c => c.toLowerCase() === raw.toLowerCase())) {
+        input.value = '';
+        return showToast('Ese código ya está agregado en este renglón');
+      }
+
+      // Si el usuario escribió solo el código y existe en el catálogo, autocompletar descripción
+      const match = state.internalCodes.find(c => c.code.toLowerCase() === raw.toLowerCase());
+      const finalLabel = match && match.name ? `${match.code} - ${match.name}` : raw;
+
+      offer.codes.push(finalLabel);
+      input.value = '';
+      renderStep2();
+    }
+
+    function removeOfferCode(renglonId, idx) {
+      const offer = state.offers[renglonId];
+      if (!Array.isArray(offer.codes)) return;
+      offer.codes.splice(idx, 1);
+      renderStep2();
     }
 
     // ==================== API KEY MANAGEMENT ====================
@@ -644,7 +929,7 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
         (result.renglones || []).forEach((r, idx) => {
           const rid = r.id || `r${idx + 1}`;
           r.id = rid;
-          state.offers[rid] = { selected: true, files: [], urls: [], notes: '' };
+          state.offers[rid] = { selected: true, files: [], urls: [], notes: '', codes: [] };
         });
 
         renderPliegoResults();
@@ -723,7 +1008,7 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
         nombre: 'Nuevo Ítem / Producto',
         especificaciones: 'Ingresá aquí las especificaciones técnicas requeridas...'
       });
-      state.offers[id] = { selected: true, files: [], urls: [], notes: '' };
+      state.offers[id] = { selected: true, files: [], urls: [], notes: '', codes: [] };
       renderRenglonesList();
     }
 
@@ -761,11 +1046,13 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
 
     function renderStep2() {
       renderGlobalBrochures();
+      refreshCodesDatalist();
       const container = document.getElementById('offerRenglonesContainer');
       const renglones = state.pliegoData?.renglones || [];
 
       container.innerHTML = renglones.map(r => {
-        const offer = state.offers[r.id] || { selected: true, files: [], urls: [], notes: '' };
+        const offer = state.offers[r.id] || { selected: true, files: [], urls: [], notes: '', codes: [] };
+        if (!Array.isArray(offer.codes)) offer.codes = [];
         state.offers[r.id] = offer;
         const valid = hasOfferEvidence(offer);
         const showMissingAlert = offer.selected && !valid;
@@ -809,7 +1096,34 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
             </div>
 
             ${offer.selected ? `
-              <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <!-- Códigos internos a presupuestar -->
+              <div class="mt-3.5 bg-indigo-50/40 border border-indigo-100 rounded-xl p-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <span class="text-xs font-semibold text-indigo-950 flex items-center gap-1.5">
+                    <i data-lucide="barcode" class="w-3.5 h-3.5 text-indigo-600"></i> Códigos internos a presupuestar (opcional, admite varios)
+                  </span>
+                  <button type="button" onclick="openCodesModal()" class="text-[11px] font-medium text-indigo-700 hover:underline">
+                    Gestionar catálogo (${state.internalCodes.length})
+                  </button>
+                </div>
+                <div class="flex gap-2">
+                  <input type="text" list="internalCodesDatalist" id="code-input-${r.id}" onkeydown="if(event.key==='Enter'){event.preventDefault();addOfferCode('${r.id}');}" placeholder="Elegí del desplegable o escribí un código..." class="flex-1 text-xs rounded-lg border border-indigo-200 px-2.5 py-1.5 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                  <button type="button" onclick="addOfferCode('${r.id}')" class="text-xs font-semibold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 shrink-0">Agregar</button>
+                </div>
+                ${offer.codes.length > 0 ? `
+                  <div class="mt-2 flex flex-wrap gap-1.5">
+                    ${offer.codes.map((c, idx) => `
+                      <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-white text-indigo-900 border border-indigo-200 px-2.5 py-1 rounded-lg shadow-xs">
+                        <i data-lucide="tag" class="w-3 h-3 text-indigo-600"></i>
+                        <span>${escapeHtml(c)}</span>
+                        <button type="button" onclick="removeOfferCode('${r.id}', ${idx})" class="text-slate-400 hover:text-rose-600 ml-0.5"><i data-lucide="x" class="w-3 h-3"></i></button>
+                      </span>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="mt-3.5 grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <!-- Subir Brochures (múltiples por renglón) -->
                 <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
                   <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -972,8 +1286,9 @@ Compara cada renglón solicitado contra la documentación del producto o conjunt
       }
 
       for (const r of renglonesList) {
-        const offer = state.offers[r.id] || { files: [], urls: [], notes: '' };
+        const offer = state.offers[r.id] || { files: [], urls: [], notes: '', codes: [] };
         const isCombo = offer.files.length > 1;
+        const codesText = Array.isArray(offer.codes) && offer.codes.length > 0 ? offer.codes.join(', ') : 'No especificado';
         parts.push({
           text: `\n==============================
 RENGLÓN A EVALUAR:
@@ -982,6 +1297,7 @@ RENGLÓN A EVALUAR:
 - Ítem solicitado: ${r.nombre}
 - Cantidad: ${r.cantidad}
 - Requisitos técnicos del pliego (SOLO esto fue solicitado): ${r.especificaciones}
+- Códigos internos asignados por el usuario: ${codesText}
 - Cantidad de archivos adjuntos para este renglón: ${offer.files.length}${isCombo ? ' (EVALUAR EN CONJUNTO — Y ALERTAR SI ALGÚN ARCHIVO CORRESPONDE A UN PRODUCTO NO SOLICITADO EN ESTE RENGLÓN)' : ''}
 - Notas / Modelo indicado por oferente: ${offer.notes || 'Ninguna'}
 ==============================`
@@ -1087,6 +1403,14 @@ RENGLÓN A EVALUAR:
       }
     }
 
+    function getCodesForResult(r) {
+      const orig = (state.pliegoData?.renglones || []).find(
+        x => x.id === r.renglon_id || String(x.numero) === String(r.numero)
+      );
+      const offer = orig ? state.offers[orig.id] : state.offers[r.renglon_id];
+      return Array.isArray(offer?.codes) ? offer.codes.filter(Boolean) : [];
+    }
+
     function formatPointWithSource(rawText, tone = 'slate') {
       const str = String(rawText ?? '');
       const match = str.match(/^(.*?)\s*\[(Fuente(?:s)?:\s*[^\]]+)\]\s*$/i);
@@ -1162,6 +1486,7 @@ RENGLÓN A EVALUAR:
         const reqText = r.requisitos_pliego || orig?.especificaciones || '';
         const cantText = r.cantidad_pliego || orig?.cantidad || '';
         const fuentes = Array.isArray(r.fuentes_consultadas) ? r.fuentes_consultadas.filter(Boolean) : [];
+        const codigos = getCodesForResult(r);
 
         return `
           <div class="result-card border border-slate-200 rounded-2xl p-5 bg-white shadow-xs">
@@ -1174,6 +1499,16 @@ RENGLÓN A EVALUAR:
                   <span class="text-xs font-medium text-slate-600">Producto evaluado: <strong>${escapeHtml(r.producto_ofrecido)}</strong></span>
                 </div>
                 <h4 class="text-base font-bold text-slate-900 mt-1">${escapeHtml(r.item_pliego)}</h4>
+
+                ${codigos.length > 0 ? `
+                  <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span class="font-semibold inline-flex items-center gap-1 text-indigo-900">
+                      <i data-lucide="barcode" class="w-3.5 h-3.5 text-indigo-600"></i> Códigos a presupuestar:
+                    </span>
+                    ${codigos.map(c => `<span class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-900 font-semibold font-mono">${escapeHtml(c)}</span>`).join('')}
+                  </div>
+                ` : ''}
+
                 ${fuentes.length > 0 ? `
                   <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
                     <span class="font-semibold inline-flex items-center gap-1 text-slate-700">
@@ -1254,6 +1589,7 @@ RENGLÓN A EVALUAR:
         'Renglon',
         'Item Solicitado',
         'Requisitos del Pliego',
+        'Codigos Internos',
         'Producto Ofrecido',
         'Fuentes Consultadas',
         'Estado',
@@ -1267,10 +1603,12 @@ RENGLÓN A EVALUAR:
         const orig = (state.pliegoData?.renglones || []).find(
           x => x.id === r.renglon_id || String(x.numero) === String(r.numero)
         );
+        const codigos = getCodesForResult(r);
         return [
           r.numero,
           r.item_pliego,
           r.requisitos_pliego || orig?.especificaciones || '',
+          codigos.join(' | '),
           r.producto_ofrecido,
           Array.isArray(r.fuentes_consultadas) ? r.fuentes_consultadas.join(' | ') : '',
           r.estado,
@@ -1303,7 +1641,11 @@ RENGLÓN A EVALUAR:
         ''
       ];
       state.comparisonResults.forEach(r => {
+        const codigos = getCodesForResult(r);
         lines.push(`Renglón ${r.numero}: ${r.item_pliego}`);
+        if (codigos.length) {
+          lines.push(`Códigos internos: ${codigos.join(' | ')}`);
+        }
         lines.push(`Producto: ${r.producto_ofrecido} -> ESTADO: ${r.estado} (${r.puntaje}%)`);
         if (Array.isArray(r.fuentes_consultadas) && r.fuentes_consultadas.length) {
           lines.push(`Fuentes: ${r.fuentes_consultadas.join('; ')}`);
