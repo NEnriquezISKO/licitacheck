@@ -223,7 +223,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 class="text-lg font-bold text-slate-900">2. Cargar Folletos, Manuales o Links de tus Productos</h2>
-            <p class="text-sm text-slate-500">Activá solo los renglones que vas a cotizar. Podés subir <strong>uno o varios archivos por renglón</strong> (ej. equipo principal + accesorio): la IA los evaluará <strong>en conjunto</strong>.</p>
+            <p class="text-sm text-slate-500">Activá solo los renglones que vas a cotizar. Podés subir <strong>uno o varios archivos por renglón</strong> (ej. equipo principal + accesorio): la IA los evaluará <strong>en conjunto</strong> e indicará de qué archivo y página sale cada dato.</p>
           </div>
 
           <!-- Catálogo Global Opcional -->
@@ -514,12 +514,15 @@
       const parts = [];
       for (let i = 0; i < files.length; i++) {
         const f = files[i];
-        if (f.type === 'text/plain' || f.name.endsWith('.txt')) {
+        const isTxt = f.type === 'text/plain' || f.name.endsWith('.txt');
+        const isImg = (f.type || '').startsWith('image/');
+        const tipo = isTxt ? 'TXT' : (isImg ? 'IMAGEN' : 'PDF');
+        if (isTxt) {
           const text = await fileToText(f);
-          parts.push({ text: `--- ARCHIVO ${i + 1}/${files.length}: ${f.name} ---\n${text}` });
+          parts.push({ text: `--- INICIO ARCHIVO ${i + 1}/${files.length} | NOMBRE EXACTO: "${f.name}" | TIPO: ${tipo} ---\n${text}\n--- FIN ARCHIVO "${f.name}" ---` });
         } else {
           const b64 = await fileToBase64(f);
-          parts.push({ text: `--- ARCHIVO ADJUNTO ${i + 1}/${files.length}: ${f.name} ---` });
+          parts.push({ text: `--- INICIO ARCHIVO ADJUNTO ${i + 1}/${files.length} | NOMBRE EXACTO: "${f.name}" | TIPO: ${tipo} (citar este nombre exacto y el/los número/s de página real/es donde aparece cada dato) ---` });
           parts.push({
             inline_data: {
               mime_type: f.type || 'application/pdf',
@@ -912,14 +915,26 @@ Analiza el pliego adjunto y devuelve ÚNICAMENTE un objeto JSON válido con esta
       return `Eres un ingeniero auditor especialista en licitaciones.
 REGLA OBLIGATORIA DE IDIOMA: Tanto el pliego como los brochures, manuales o páginas web pueden estar en INGLÉS, CHINO, ALEMÁN, PORTUGUÉS o cualquier otro idioma. Debes leerlos, convertir o comparar unidades si difieren (ej. pulgadas a mm, lbs a kg, °F a °C) y REDACTAR EL 100% DE TU ANÁLISIS, CAMPOS Y OBSERVACIONES ESTRICTAMENTE EN ESPAÑOL. No dejes frases ni explicaciones en inglés.
 
+REGLA OBLIGATORIA DE TRAZABILIDAD (ARCHIVO Y PÁGINA EXACTA):
+En CADA punto de "cumple_puntos" y de "no_cumple_puntos" DEBES indicar al final, exactamente entre corchetes, de dónde salió la información: el nombre exacto del archivo (o URL/nota) y el número de página real (o páginas si son varias) del PDF.
+Ejemplos válidos:
+- "...ajuste motorizado de mentonera de 65 mm. [Fuente: manual_SL520.pdf, pág. 4]"
+- "...filtros verde, azul cobalto y amarillo incluidos. [Fuente: manual_SL520.pdf, págs. 2 y 6]"
+- "...cumple resolución y lente 90D. [Fuente: manual_SL520.pdf, pág. 3; ficha_90D.pdf, pág. 1]"
+- Si la fuente es una imagen única o archivo de texto sin paginación, escribe "[Fuente: nombre.png, imagen única]" o "[Fuente: specs.txt, texto]".
+- Si proviene de notas del oferente, escribe "[Fuente: notas del oferente]".
+- Si proviene de una URL, escribe "[Fuente: URL]".
+- Si un requisito del pliego NO aparece en ningún documento adjunto, escribe "[Fuente: no hallado en los archivos adjuntos]".
+- NUNCA inventes números de página que no correspondan al documento real.
+
 REGLA OBLIGATORIA DE EVALUACIÓN EN CONJUNTO (KITS / SUMATORIA DE PRODUCTOS):
-Cuando un mismo renglón tenga DOS O MÁS archivos adjuntos, links o notas (por ejemplo: un equipo principal y un accesorio solicitado), DEBES EVALUARLOS EN CONJUNTO COMO UNA SOLA OFERTA INTEGRADA. Si el producto A cumple parte de los requisitos solicitados y el producto B cumple el resto de los requisitos solicitados, entonces el renglón SÍ cumple esos puntos por la sumatoria de ambos. En el campo "producto_ofrecido" debes listar TODOS los modelos/equipos combinados unidos con "+" (ej: "Lámpara Marca X + Tonómetro Marca Y").
+Cuando un mismo renglón tenga DOS O MÁS archivos adjuntos, links o notas (por ejemplo: un equipo principal y un accesorio solicitado), DEBES EVALUARLOS EN CONJUNTO COMO UNA SOLA OFERTA INTEGRADA. Si el producto A cumple parte de los requisitos solicitados y el producto B cumple el resto de los requisitos solicitados, entonces el renglón SÍ cumple esos puntos por la sumatoria de ambos. En el campo "producto_ofrecido" debes listar TODOS los modelos/equipos combinados unidos con "+" (ej: "Lámpara Marca X + Lente Marca Y").
 
 REGLA OBLIGATORIA DE PRODUCTOS NO SOLICITADOS (EXTRA / FUERA DE PLIEGO):
 Verifica estrictamente que cada equipo, accesorio o manual adjuntado esté REALMENTE SOLICITADO en los requisitos de ese renglón del pliego.
-Si se adjuntó un manual, folleto, link o descripción de un producto o accesorio que NO fue solicitado en ninguna parte de ese renglón (por ejemplo: adjuntar un tonómetro de aplanación en un renglón que solo pide lámpara de hendidura y lupa 90D), BAJO NINGÚN CONCEPTO lo pongas en "cumple_puntos". En su lugar, DEBES señalarlo explícitamente en "no_cumple_puntos" redactando algo como: "Se adjuntó documentación de [nombre/modelo del producto], el cual NO está solicitado en los requisitos de este renglón (verificar si fue cargado por error o aclarar si se ofrece como adicional sin cargo/opcional)".
+Si se adjuntó un manual, folleto, link o descripción de un producto o accesorio que NO fue solicitado en ninguna parte de ese renglón (por ejemplo: adjuntar un tonómetro de aplanación en un renglón que solo pide lámpara de hendidura y lupa 90D), BAJO NINGÚN CONCEPTO lo pongas en "cumple_puntos". En su lugar, DEBES señalarlo explícitamente en "no_cumple_puntos" indicando su archivo y página, por ejemplo: "Se adjuntó documentación de [nombre/modelo], el cual NO está solicitado en los requisitos de este renglón (verificar si fue cargado por error o aclarar si se ofrece como adicional sin cargo/opcional). [Fuente: archivo_extra.pdf, pág. 1]".
 
-${isReanalysis ? 'ATENCIÓN (RE-ANÁLISIS SOLICITADO): El usuario pidió volver a revisar este renglón con máximo rigor. Audita cada requisito palabra por palabra contra cada archivo adjunto, detecta cualquier dato faltante o producto no solicitado, y evita omisiones o aprobaciones falsas.' : ''}
+${isReanalysis ? 'ATENCIÓN (RE-ANÁLISIS SOLICITADO): El usuario pidió volver a revisar este renglón con máximo rigor. Audita cada requisito palabra por palabra contra cada página de cada archivo adjunto, corrige cualquier error de página o dato faltante, y detecta cualquier producto no solicitado.' : ''}
 
 Compara cada renglón solicitado contra la documentación del producto o conjunto ofrecido y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
 {
@@ -929,13 +944,17 @@ Compara cada renglón solicitado contra la documentación del producto o conjunt
       "numero": "1",
       "item_pliego": "Nombre del ítem solicitado (en español)",
       "producto_ofrecido": "Marca y modelo detectado en el brochure/nota, o todos unidos con '+' si son varios equipos (o 'No especificado')",
+      "fuentes_consultadas": [
+        "nombre_archivo_1.pdf (págs. 1, 3-4)",
+        "nombre_archivo_2.pdf (pág. 2)"
+      ],
       "estado": "CUMPLE" | "PARCIAL" | "NO CUMPLE",
       "puntaje": 95,
       "cumple_puntos": [
-        "Lista en español de SOLO los parámetros técnicos SOLICITADOS en el pliego que SÍ cumple con datos concretos del brochure (indicando qué equipo lo cumple si es un kit)"
+        "Detalle en español de un parámetro SOLICITADO que SÍ cumple. [Fuente: archivo.pdf, pág. X]"
       ],
       "no_cumple_puntos": [
-        "Lista en español de los parámetros solicitados que NO cumple, que faltan aclarar, O de cualquier producto/accesorio adjunto que NO fue solicitado en el renglón (si todo cumple exactamente y no hay extras no solicitados, array vacío [])"
+        "Detalle en español de un parámetro que NO cumple, falta aclarar o producto extra NO solicitado. [Fuente: archivo.pdf, pág. X]"
       ],
       "recomendacion": "Consejo práctico en español para el equipo de licitaciones (ej: retirar documentación no solicitada, presentar nota aclaratoria, verificar compatibilidad física/montaje, etc.)"
     }
@@ -976,7 +995,7 @@ RENGLÓN A EVALUAR:
 
         for (const u of offer.urls) {
           const webContent = await fetchUrlText(u);
-          parts.push({ text: `--- Contenido extraído de URL (${u}) para Renglón ${r.numero} ---\n${webContent}` });
+          parts.push({ text: `--- Contenido extraído de URL "${u}" para Renglón ${r.numero} ---\n${webContent}` });
         }
       }
 
@@ -999,7 +1018,7 @@ RENGLÓN A EVALUAR:
         return showToast(`Falta cargar archivo, link o detalle en Renglón ${nums} (o destildalo si no cotizás)`);
       }
 
-      setLoading(true, 'Evaluando cumplimiento técnico...', 'Cruzando especificaciones del pliego contra tus brochures en conjunto (en español).');
+      setLoading(true, 'Evaluando cumplimiento técnico...', 'Cruzando especificaciones y registrando archivo y página exacta de cada punto.');
       try {
         const parts = await buildPartsForRenglones(selectedRenglones);
         const res = await callGemini(parts, getComparisonSystemPrompt(false));
@@ -1014,7 +1033,7 @@ RENGLÓN A EVALUAR:
           };
         });
         goToStep(3);
-        showToast('Evaluación completada en español');
+        showToast('Evaluación completada con citas de archivo y página');
       } catch (e) {
         alert('Error durante la evaluación: ' + e.message);
       } finally {
@@ -1035,7 +1054,7 @@ RENGLÓN A EVALUAR:
         return showToast(`Falta documentación en Renglón ${orig.numero}. Volvé al Paso 2 para adjuntar archivos.`);
       }
 
-      setLoading(true, `Volviendo a analizar Renglón ${orig.numero}...`, 'Realizando una segunda auditoría estricta sobre los requisitos y archivos adjuntos.');
+      setLoading(true, `Volviendo a analizar Renglón ${orig.numero}...`, 'Realizando una segunda auditoría estricta con verificación de archivo y página.');
       try {
         const parts = await buildPartsForRenglones([orig]);
         const res = await callGemini(parts, getComparisonSystemPrompt(true));
@@ -1066,6 +1085,21 @@ RENGLÓN A EVALUAR:
       } finally {
         setLoading(false);
       }
+    }
+
+    function formatPointWithSource(rawText, tone = 'slate') {
+      const str = String(rawText ?? '');
+      const match = str.match(/^(.*?)\s*\[(Fuente(?:s)?:\s*[^\]]+)\]\s*$/i);
+      const badgeColor = tone === 'emerald'
+        ? 'bg-emerald-100/90 text-emerald-900 border-emerald-200'
+        : tone === 'rose'
+          ? 'bg-rose-100/90 text-rose-900 border-rose-200'
+          : 'bg-slate-100 text-slate-700 border-slate-200';
+
+      if (!match) {
+        return escapeHtml(str);
+      }
+      return `${escapeHtml(match[1])} <span class="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded border text-[10px] font-medium leading-tight ${badgeColor}">${escapeHtml(match[2])}</span>`;
     }
 
     function renderStep3() {
@@ -1127,6 +1161,7 @@ RENGLÓN A EVALUAR:
         );
         const reqText = r.requisitos_pliego || orig?.especificaciones || '';
         const cantText = r.cantidad_pliego || orig?.cantidad || '';
+        const fuentes = Array.isArray(r.fuentes_consultadas) ? r.fuentes_consultadas.filter(Boolean) : [];
 
         return `
           <div class="result-card border border-slate-200 rounded-2xl p-5 bg-white shadow-xs">
@@ -1139,6 +1174,14 @@ RENGLÓN A EVALUAR:
                   <span class="text-xs font-medium text-slate-600">Producto evaluado: <strong>${escapeHtml(r.producto_ofrecido)}</strong></span>
                 </div>
                 <h4 class="text-base font-bold text-slate-900 mt-1">${escapeHtml(r.item_pliego)}</h4>
+                ${fuentes.length > 0 ? `
+                  <div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                    <span class="font-semibold inline-flex items-center gap-1 text-slate-700">
+                      <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-600"></i> Fuentes:
+                    </span>
+                    ${fuentes.map(f => `<span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700">${escapeHtml(f)}</span>`).join('')}
+                  </div>
+                ` : ''}
               </div>
 
               <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
@@ -1167,8 +1210,8 @@ RENGLÓN A EVALUAR:
                 <h5 class="font-bold text-emerald-900 mb-2 flex items-center gap-1.5">
                   <i data-lucide="check" class="w-4 h-4 text-emerald-600"></i> Especificaciones que CUMPLE
                 </h5>
-                <ul class="space-y-1.5 text-emerald-950">
-                  ${(r.cumple_puntos?.length ? r.cumple_puntos : ['Sin coincidencias confirmadas']).map(p => `<li>• ${escapeHtml(p)}</li>`).join('')}
+                <ul class="space-y-2 text-emerald-950 leading-relaxed">
+                  ${(r.cumple_puntos?.length ? r.cumple_puntos : ['Sin coincidencias confirmadas']).map(p => `<li>• ${formatPointWithSource(p, 'emerald')}</li>`).join('')}
                 </ul>
               </div>
 
@@ -1176,8 +1219,8 @@ RENGLÓN A EVALUAR:
                 <h5 class="font-bold text-rose-900 mb-2 flex items-center gap-1.5">
                   <i data-lucide="x" class="w-4 h-4 text-rose-600"></i> Incumplimientos / Puntos a Aclarar
                 </h5>
-                <ul class="space-y-1.5 text-rose-950">
-                  ${(r.no_cumple_puntos?.length ? r.no_cumple_puntos : ['Ningún desvío técnico detectado.']).map(p => `<li>• ${escapeHtml(p)}</li>`).join('')}
+                <ul class="space-y-2 text-rose-950 leading-relaxed">
+                  ${(r.no_cumple_puntos?.length ? r.no_cumple_puntos : ['Ningún desvío técnico detectado.']).map(p => `<li>• ${formatPointWithSource(p, 'rose')}</li>`).join('')}
                 </ul>
               </div>
             </div>
@@ -1212,6 +1255,7 @@ RENGLÓN A EVALUAR:
         'Item Solicitado',
         'Requisitos del Pliego',
         'Producto Ofrecido',
+        'Fuentes Consultadas',
         'Estado',
         'Cumplimiento (%)',
         'Puntos que Cumple',
@@ -1228,6 +1272,7 @@ RENGLÓN A EVALUAR:
           r.item_pliego,
           r.requisitos_pliego || orig?.especificaciones || '',
           r.producto_ofrecido,
+          Array.isArray(r.fuentes_consultadas) ? r.fuentes_consultadas.join(' | ') : '',
           r.estado,
           r.puntaje,
           (r.cumple_puntos || []).join(' | '),
@@ -1260,6 +1305,9 @@ RENGLÓN A EVALUAR:
       state.comparisonResults.forEach(r => {
         lines.push(`Renglón ${r.numero}: ${r.item_pliego}`);
         lines.push(`Producto: ${r.producto_ofrecido} -> ESTADO: ${r.estado} (${r.puntaje}%)`);
+        if (Array.isArray(r.fuentes_consultadas) && r.fuentes_consultadas.length) {
+          lines.push(`Fuentes: ${r.fuentes_consultadas.join('; ')}`);
+        }
         if (r.no_cumple_puntos?.length) {
           lines.push(`Observaciones: ${r.no_cumple_puntos.join('; ')}`);
         }
